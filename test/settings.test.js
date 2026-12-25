@@ -146,6 +146,53 @@ test('隧道模式（issue #66）：默认 quick，可切 named/quick，非法�
   assert.throws(() => setTunnelMode('other'), /quick 或 named/, '非法模式拒绝');
 }));
 
+test('自建中转模式：selfhost 持久化，配置归一化、局部更新、非法值不落盘', () => withHome(async () => {
+  const os = await import('node:os');
+  const { tunnelMode, setTunnelMode, selfhostConfig, setSelfhostConfig, settingsPath } = await import('../lib/settings.mjs');
+  const { SELFHOST_DEFAULTS } = await import('../lib/selfhost.mjs');
+  assert.deepEqual(selfhostConfig(), { ...SELFHOST_DEFAULTS }, '默认未配置，端口取默认值');
+  assert.equal(setTunnelMode('selfhost'), 'selfhost', '切到自建中转');
+  assert.equal(tunnelMode(), 'selfhost', '自建中转模式持久化');
+
+  const saved = setSelfhostConfig({
+    publicUrl: 'HTTPS://Pocket.Example.com:443/',
+    sshTarget: ' admin@example.com ',
+    sshPort: '2222',
+    identityFile: '~/.ssh/pocket_ed25519',
+    remotePort: '18082',
+  });
+  assert.equal(saved.publicUrl, 'https://pocket.example.com', 'origin 归一化');
+  assert.equal(saved.sshTarget, 'admin@example.com');
+  assert.equal(saved.sshPort, 2222, '数字端口');
+  assert.equal(saved.identityFile, join(os.homedir(), '.ssh/pocket_ed25519'), '~ 展开');
+  assert.equal(saved.remotePort, 18082);
+  assert.deepEqual(selfhostConfig(), saved, '持久化后可回读');
+  const raw = JSON.parse(readFileSync(settingsPath(), 'utf8'));
+  assert.equal(raw.selfhost.publicUrl, 'https://pocket.example.com', 'settings.json 写入 selfhost 对象');
+  assert.equal(raw.tunnelMode, 'selfhost', 'settings.json 写入 selfhost 模式');
+
+  const partial = setSelfhostConfig({ remotePort: '' });
+  assert.equal(partial.remotePort, 18081, '空端口回默认');
+  assert.equal(partial.publicUrl, saved.publicUrl, '局部更新保留公网入口');
+  assert.equal(partial.sshTarget, saved.sshTarget, '局部更新保留 SSH 目标');
+
+  for (const bad of [
+    { publicUrl: 'http://pocket.example.com' },
+    { publicUrl: 'https://pocket.example.com/path' },
+    { sshTarget: '-oProxyCommand=evil' },
+    { sshTarget: 'admin@host with space' },
+    { sshPort: 0 },
+    { sshPort: 65536 },
+    { sshPort: 1.5 },
+    { remotePort: 'garbage' },
+    { identityFile: 'bad\npath' },
+  ]) {
+    assert.throws(() => setSelfhostConfig(bad), '拒绝非法配置');
+  }
+  assert.deepEqual(selfhostConfig(), partial, '非法更新不污染已保存配置');
+  assert.equal(setTunnelMode('quick'), 'quick', '可切回随机域名');
+}));
+
 test('Tunnel Token（issue #66）：设置/清除持久化；过短/非法字符拒绝', () => withHome(async () => {
   const { tunnelToken, setTunnelToken, settingsPath } = await import('../lib/settings.mjs');
   const tok = 'eyJhIjoiY2xvdWRmbGFyZS10b2tlbi1leGFtcGxlLXZhbHVlIn0';
@@ -187,6 +234,7 @@ test('恢复出厂设置：清空全部设置 + 重设随机密码（开关回�
   settings.setTunnelMode('named');
   settings.setTunnelToken('eyJhIjoiY2xvdWRmbGFyZS10b2tlbi1leGFtcGxlLXZhbHVlIn0');
   settings.setTunnelHostname('pocket.example.com');
+  settings.setSelfhostConfig({ publicUrl: 'https://self.example.com', sshTarget: 'admin@example.com' });
   const customPublic = setCustomPin('public', 'aB3xY9k2');
   const customLan = setCustomPin('lan', '77775555');
   assert.equal(existsSync(settings.settingsPath()), true, '设置文件已写入');
@@ -205,6 +253,7 @@ test('恢复出厂设置：清空全部设置 + 重设随机密码（开关回�
   assert.equal(settings.tunnelMode(), 'quick', '公网模式恢复随机域名');
   assert.equal(settings.tunnelToken(), '', 'Tunnel Token 已清空');
   assert.equal(settings.tunnelHostname(), '', '固定域名已清空');
+  assert.deepEqual(settings.selfhostConfig(), { publicUrl: '', sshTarget: '', sshPort: 22, identityFile: '', remotePort: 18081 }, '自建中转配置已清空');
   assert.equal(settings.pinCustom('public'), false, '公网自定义标记已清除');
   assert.equal(settings.pinCustom('lan'), false, '局域网自定义标记已清除');
   assert.equal(getAccessToken(), after.accessToken, '读到的公网密码与返回一致');

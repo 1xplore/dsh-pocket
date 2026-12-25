@@ -20,6 +20,14 @@ export const POCKET_ENDPOINTS = Object.freeze({
   pocketReset: 'pocket.reset',
 });
 
+/** 旧 host 没有自建中转字段时的默认配置，保证新前端可以安全读取嵌套字段。 */
+export const DEFAULT_TUNNEL_CONFIG = Object.freeze({
+  mode: 'quick',
+  hostname: '',
+  tokenSet: false,
+  selfhost: Object.freeze({ publicUrl: '', sshTarget: '', sshPort: 22, identityFile: '', remotePort: 18081 }),
+});
+
 /** 语义化版本比较：a > b 返回正数，相等 0，a < b 负数（数字段 + 预发布后缀）。 */
 export function compareVersions(a, b) {
   const pa = String(a).replace(/^[vV]/, '').split('.');
@@ -65,11 +73,43 @@ export function redactStatus(s) {
     lanIpOverride: s?.lanIpOverride ?? '',
     tunnelRunning: s?.tunnelRunning === true,
     tunnelUrl: s?.tunnelUrl ?? null,
+    tunnelActiveMode: s?.tunnelActiveMode ?? null,
+    tunnelActiveConfig: s?.tunnelActiveConfig ?? null,
     tunnelQr: s?.tunnelQr ?? null,
     tunnelState: s?.tunnelState ?? { phase: 'idle' },
     // 就绪度快照（自愈排障用；只有计数/时间戳/错误文案，无敏感信息）
     tunnelHealth: s?.tunnelHealth ?? null,
-    tunnelConfig: s?.tunnelConfig ?? { mode: 'quick', hostname: '', tokenSet: false },
+    tunnelConfig: s?.tunnelConfig ?? DEFAULT_TUNNEL_CONFIG,
     dshPort: s?.dshPort ?? null,
+  };
+}
+
+/**
+ * 推导“实际正在运行的模式/配置是否已落后于已保存配置”。
+ * - 新 host 提供 tunnelActiveMode / tunnelActiveConfig，可精确比较多台自建入口/端口/私钥路径；
+ * - 旧 host 缺字段时用 trycloudflare.com 恢复 quick 推断（避免把运行中的随机隧道误认成新配置）。
+ */
+export function tunnelRunState(status) {
+  const tunnelUrl = status?.tunnelUrl ?? null;
+  const config = status?.tunnelConfig ?? DEFAULT_TUNNEL_CONFIG;
+  const selfhost = config.selfhost ?? DEFAULT_TUNNEL_CONFIG.selfhost;
+  const urlSaysQuick = /^https:\/\/[^/]+\.trycloudflare\.com(?::\d+)?(?:\/|$)/i.test(tunnelUrl ?? '');
+  const runningMode = tunnelUrl
+    ? (status?.tunnelActiveMode ?? (urlSaysQuick ? 'quick' : config.mode))
+    : null;
+  const activeConfig = status?.tunnelActiveConfig ?? null;
+  let configChanged = false;
+  if (tunnelUrl && activeConfig?.mode === config.mode) {
+    if (config.mode === 'selfhost') {
+      configChanged = ['publicUrl', 'sshTarget', 'sshPort', 'identityFile', 'remotePort']
+        .some((key) => activeConfig.selfhost?.[key] !== selfhost[key]);
+    } else if (config.mode === 'named') {
+      configChanged = activeConfig.hostname !== config.hostname;
+    }
+  }
+  return {
+    runningMode,
+    configChanged,
+    takeEffect: Boolean(tunnelUrl && ((runningMode && runningMode !== config.mode) || configChanged)),
   };
 }
