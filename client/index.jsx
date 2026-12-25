@@ -9,12 +9,16 @@
 
 import { createElement as h, useEffect, useRef, useState } from 'react';
 
-import { POCKET_RPC_CHANNEL, POCKET_ENDPOINTS, MOBILE_RIGHTBAR_ATTRIBUTE, MOBILE_RIGHTBAR_EVENT, redactStatus, compareVersions } from './api.js';
+import { POCKET_RPC_CHANNEL, POCKET_ENDPOINTS, MOBILE_RIGHTBAR_ATTRIBUTE, MOBILE_RIGHTBAR_EVENT, DEFAULT_TUNNEL_CONFIG, redactStatus, tunnelRunState, compareVersions } from './api.js';
 import { mobileApply } from './mobile/mobile-apply.tsx';
 import { NS as POCKET_NS, zh as POCKET_ZH, en as POCKET_EN, ja as POCKET_JA } from './pocket-locales.js';
 
 const name = 'dsh-pocket';
 const inject = ['slots', 'connection', 'layout', 'locale', 'sessionLogDownload'];
+const SELFHOST_DOC_URL = 'https://github.com/1xplore/dsh-pocket/blob/main/docs/SELF-HOSTED.md';
+// 本 fork 的版本号/发布节奏与上游 npm 不同。禁用上游 npm 的一键更新检查，避免把自建中转版
+// 覆盖成不含该功能的上游包；更新请按 FORK.md 从本仓库重新安装。
+const DISABLE_UPSTREAM_UPDATE = true;
 
 // 词典在 pocket-locales.js；这里只做「取 key → 替换 {占位符} → 字符串」。
 // 不依赖 DSH t() 的插值能力，避免行为不一致。
@@ -62,6 +66,8 @@ const styles = {
   btn: { font: 'inherit', cursor: 'pointer', border: '1px solid var(--dsw-alias-button-ghost-active-border, var(--dsw-alias-border-l2,#d1d5db))', background: 'var(--dsw-alias-bg-layer-1,#fff)', color: 'var(--dsw-alias-label-primary,inherit)', height: 36, padding: '0 16px', borderRadius: 999, fontSize: 13, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
   qr: { width: 220, height: 220, borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)', margin: '8px 0' },
   warn: { color: 'var(--dsw-alias-state-warn-primary,#b45309)', fontSize: 12, lineHeight: 1.5 },
+  fieldLabel: { display: 'block', fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', lineHeight: 1.5 },
+  fieldInput: { display: 'block', boxSizing: 'border-box', width: '100%', marginTop: 4, padding: '5px 8px', borderRadius: 6, border: '1px solid var(--dsw-alias-border-l2,#d1d5db)', outline: 'none', background: 'var(--dsw-alias-bg-layer-1,#fff)', color: 'var(--dsw-alias-label-primary,inherit)', font: 'inherit', fontSize: 13 },
 };
 
 function applyMobileRightbarSetting(enabled) {
@@ -131,7 +137,7 @@ function PocketSettingsTab({ rpcCall, t }) {
   // 可能拿到旧版本号——周期性重查让更新提示在缓存刷新后自动出现，不用重开页面。
   // 桌面端（isDesktop）：更新/重启由 DSH Desktop 管理，这里不做版本检测、不显示更新横幅
   useEffect(() => {
-    if (isDesktop) return;
+    if (isDesktop || DISABLE_UPSTREAM_UPDATE) return;
     let alive = true;
     const check = async () => {
       try {
@@ -204,6 +210,10 @@ function PocketSettingsTab({ rpcCall, t }) {
       setTunnelState({ phase: 'error', detail: t('namedNeedCfg'), startedAt: null });
       return;
     }
+    if (cfg?.mode === 'selfhost' && (!cfg.selfhost?.publicUrl || !cfg.selfhost?.sshTarget)) {
+      setTunnelState({ phase: 'error', detail: t('selfhostNeedCfg'), startedAt: null });
+      return;
+    }
     setBusy(true);
     setError(null);
     setTunnelState({ phase: 'starting', detail: '正在开启…', startedAt: Date.now() });
@@ -235,11 +245,22 @@ function PocketSettingsTab({ rpcCall, t }) {
     try { setStatus(await call(POCKET_ENDPOINTS.tunnelStop, {})); } catch { /* 忽略 */ }
   };
 
-  // 公网模式（issue #66）：随机域名（默认零配置）/ 固定域名（Cloudflare 命名隧道 + Tunnel Token）
-  // tunnelCfg：编辑态 { hostname, token, err } | null；token 输入留空 = 保持已存的 Token 不变
+  // 公网模式（issue #66）：随机域名 / Cloudflare 固定域名 / 自建中转（SSH 反向隧道）。
+  // tunnelCfg：Cloudflare 命名隧道编辑态 { hostname, token, err } | null；token 留空 = 保持原值。
+  // selfhostCfg：自建中转编辑态 { publicUrl, sshTarget, sshPort, identityFile, remotePort, err } | null。
   const [tunnelCfg, setTunnelCfg] = useState(null);
+  const [selfhostCfg, setSelfhostCfg] = useState(null);
   const switchToQuick = async () => {
+    setTunnelCfg(null);
+    setSelfhostCfg(null);
+    if ((status?.tunnelConfig?.mode ?? 'quick') === 'quick') return;
     try { setStatus(await call(POCKET_ENDPOINTS.tunnelSetConfig, { mode: 'quick' })); } catch (err) { setError(err.message); }
+  };
+  const toggleNamedForm = () => {
+    if (tunnelCfg) { setTunnelCfg(null); return; }
+    setSelfhostCfg(null);
+    const view = status?.tunnelConfig ?? DEFAULT_TUNNEL_CONFIG;
+    setTunnelCfg({ hostname: view.hostname ?? '', token: '', err: null });
   };
   const saveNamedTunnel = async () => {
     try {
@@ -249,8 +270,41 @@ function PocketSettingsTab({ rpcCall, t }) {
         token: tunnelCfg?.token || undefined, // 留空不覆盖已存 Token
       }));
       setTunnelCfg(null);
+      setSelfhostCfg(null);
     } catch (err) {
       setTunnelCfg((c) => ({ ...c, err: err.message }));
+    }
+  };
+  const selfhostDraft = (view) => {
+    const sh = view?.selfhost ?? DEFAULT_TUNNEL_CONFIG.selfhost;
+    return {
+      publicUrl: sh.publicUrl ?? '',
+      sshTarget: sh.sshTarget ?? '',
+      sshPort: String(sh.sshPort ?? 22),
+      identityFile: sh.identityFile ?? '',
+      remotePort: String(sh.remotePort ?? 18081),
+      err: null,
+    };
+  };
+  const toggleSelfhostForm = () => {
+    if (selfhostCfg) { setSelfhostCfg(null); return; }
+    setTunnelCfg(null);
+    setSelfhostCfg(selfhostDraft(status?.tunnelConfig ?? DEFAULT_TUNNEL_CONFIG));
+  };
+  const saveSelfhostTunnel = async () => {
+    try {
+      setStatus(await call(POCKET_ENDPOINTS.tunnelSetConfig, {
+        mode: 'selfhost',
+        publicUrl: selfhostCfg?.publicUrl ?? '',
+        sshTarget: selfhostCfg?.sshTarget ?? '',
+        sshPort: selfhostCfg?.sshPort ?? '22',
+        identityFile: selfhostCfg?.identityFile ?? '',
+        remotePort: selfhostCfg?.remotePort ?? '18081',
+      }));
+      setSelfhostCfg(null);
+      setTunnelCfg(null);
+    } catch (err) {
+      setSelfhostCfg((c) => ({ ...c, err: err.message }));
     }
   };
 
@@ -265,6 +319,7 @@ function PocketSettingsTab({ rpcCall, t }) {
       setStatus(next);
       applyMobileRightbarSetting(next.mobileRightbarEnabled);
       setTunnelCfg(null);
+      setSelfhostCfg(null);
       setCustomPin(null);
       setAdvOpen(false);
       showToast(t('resetDone'));
@@ -374,11 +429,19 @@ function PocketSettingsTab({ rpcCall, t }) {
   const tunnelRestarting = tunnelPhase === 'restarting';
   const tunnelStateDetail = tunnelState?.detail ?? '';
   const tunnelStateStarted = tunnelState?.startedAt ?? null;
-  // 公网模式视图（issue #66）：{ mode, hostname, tokenSet }
-  const tunnelModeView = status?.tunnelConfig ?? { mode: 'quick', hostname: '', tokenSet: false };
+  // 公网模式视图（issue #66）：{ mode, hostname, tokenSet, selfhost }
+  const tunnelModeView = status?.tunnelConfig ?? DEFAULT_TUNNEL_CONFIG;
+  const selfhostView = tunnelModeView.selfhost ?? DEFAULT_TUNNEL_CONFIG.selfhost;
   const namedMode = tunnelModeView.mode === 'named';
-  // 模式按钮选中态高亮：固定域名模式本身，或正在编辑固定域名配置，都视为「选中」
-  const namedActive = namedMode || tunnelCfg !== null;
+  const selfhostMode = tunnelModeView.mode === 'selfhost';
+  // 正在编辑哪个模式就高亮哪个；未编辑时高亮已保存的配置。
+  const editingMode = tunnelCfg ? 'named' : selfhostCfg ? 'selfhost' : tunnelModeView.mode;
+  const namedActive = editingMode === 'named';
+  const selfhostActive = editingMode === 'selfhost';
+  // 实际运行中的模式/配置可能与刚保存的不同（切换模式或修改入口/端口/私钥都要关闭后重开才生效）。
+  const runState = tunnelRunState(status);
+  const tunnelRunningMode = runState.runningMode;
+  const modeTakeEffect = runState.takeEffect;
   // 后端错误消息统一为「中文 | English」混排；按当前界面语言只显示对应一半
   const errText = (msg) => {
     const s = String(msg ?? '');
@@ -548,29 +611,35 @@ function PocketSettingsTab({ rpcCall, t }) {
         ? h('div', { style: { marginTop: 8, fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)' } },
           tunnelPhase === 'downloading'
             ? fmt(t, 'downloading', { s: elapsed(tunnelStateStarted) })
-            : fmt(t, 'connecting', { s: elapsed(tunnelStateStarted), suffix: elapsed(tunnelStateStarted) > 30 ? t('slowHint') : '' }))
+            : tunnelModeView.mode === 'selfhost'
+              ? fmt(t, 'selfhostConnecting', { s: elapsed(tunnelStateStarted) })
+              : fmt(t, 'connecting', { s: elapsed(tunnelStateStarted), suffix: elapsed(tunnelStateStarted) > 30 ? t('slowHint') : '' }))
         : tunnelPhase === 'error'
           ? h('div', { style: { marginTop: 8, fontSize: 12, color: 'var(--dsw-alias-state-error-primary,#dc2626)' } },
             fmt(t, 'error', { detail: errText(tunnelStateDetail) || t('unknownError') }))
           : (!tunnelUrl && !isDesktop ? h('div', { style: { ...styles.muted, marginTop: 8 } }, t('wanOffHint')) : null),
       status
         ? h('div', null,
-          tunnelUrl ? qrArea(status.tunnelQr, tunnelUrl, namedMode ? t('namedRunningHint') : t('wanHint'), t('qrFailed')) : null,
+          tunnelUrl ? qrArea(status.tunnelQr, tunnelUrl,
+            tunnelRunningMode === 'named' ? t('namedRunningHint')
+              : tunnelRunningMode === 'selfhost' ? t('selfhostRunningHint')
+                : t('wanHint'), t('qrFailed')) : null,
           // 防钓鱼 / 别收藏（issue #82）：公网链接仅本次有效、勿收藏提示
-          tunnelUrl ? h('div', { style: { marginTop: 8, fontSize: 12, lineHeight: 1.5, borderLeft: '4px solid var(--dsw-alias-state-warn-primary,#b45309)', background: 'var(--dsw-alias-bg-layer-2,#f3f4f6)', borderRadius: 8, padding: '8px 10px' } }, t('wanEphemeralWarn')) : null,
-          // 地址模式行（随机/固定；固定域名选中或编辑时高亮）
+          tunnelUrl && tunnelRunningMode === 'quick' ? h('div', { style: { marginTop: 8, fontSize: 12, lineHeight: 1.5, borderLeft: '4px solid var(--dsw-alias-state-warn-primary,#b45309)', background: 'var(--dsw-alias-bg-layer-2,#f3f4f6)', borderRadius: 8, padding: '8px 10px' } }, t('wanEphemeralWarn')) : null,
+          // 地址模式行（随机 / Cloudflare 固定域名 / 自建中转；编辑中的模式高亮）
           row(t('modeLabel'),
             h('span', { style: { display: 'inline-flex', gap: 6 } },
-              h('button', { style: modeBtnStyle(!namedActive), onClick: namedMode ? switchToQuick : (tunnelCfg ? () => setTunnelCfg(null) : undefined) }, t('modeQuick')),
-              h('button', { style: modeBtnStyle(namedActive), onClick: () => setTunnelCfg(tunnelCfg ? null : { hostname: tunnelModeView.hostname ?? '', token: '', err: null }) }, t('modeNamed')),
+              h('button', { style: modeBtnStyle(editingMode === 'quick'), onClick: switchToQuick }, t('modeQuick')),
+              h('button', { style: modeBtnStyle(namedActive), onClick: toggleNamedForm }, t('modeNamed')),
+              h('button', { style: modeBtnStyle(selfhostActive), onClick: toggleSelfhostForm }, t('modeSelfhost')),
             ),
             h('div', { style: { marginTop: 6 } },
-              // 刚保存固定域名但当前连接仍是随机域名：需关闭后重新开启才生效
-              namedMode && /trycloudflare\.com/i.test(tunnelUrl ?? '') ? h('div', { style: { ...styles.warn } }, t('namedTakeEffect')) : null,
+              // 运行中切换地址模式：旧连接仍有效，新配置要关闭后重新开启才生效
+              modeTakeEffect ? h('div', { style: { ...styles.warn } }, t('modeTakeEffect')) : null,
               // 固定域名：已保存摘要 + 修改入口（非编辑态）
               namedMode && !tunnelCfg ? h('div', { style: { ...styles.muted } },
                 fmt(t, 'namedSummary', { host: tunnelModeView.hostname || '—', token: tunnelModeView.tokenSet ? t('namedTokenSet') : t('namedTokenMissing') }),
-                h('button', { style: { ...styles.btn, height: 26, padding: '0 10px', fontSize: 12, marginLeft: 8 }, onClick: () => setTunnelCfg({ hostname: tunnelModeView.hostname ?? '', token: '', err: null }) }, t('namedEdit')),
+                h('button', { style: { ...styles.btn, height: 26, padding: '0 10px', fontSize: 12, marginLeft: 8 }, onClick: toggleNamedForm }, t('namedEdit')),
                 h('div', { style: { ...styles.muted, marginTop: 4 } }, t('namedHow')),
                 !tunnelModeView.tokenSet || !tunnelModeView.hostname ? h('div', { style: { marginTop: 2, color: 'var(--dsw-alias-state-error-primary,#dc2626)' } }, t('namedNeedCfg')) : null,
               ) : null,
@@ -605,6 +674,60 @@ function PocketSettingsTab({ rpcCall, t }) {
                 h('div', { style: { marginTop: 2, fontSize: 11, color: 'var(--dsw-alias-state-warn-primary,#b45309)', lineHeight: 1.5 } }, t('namedSecurity')),
                 tunnelCfg.err ? h('div', { style: { color: 'var(--dsw-alias-state-error-primary,#dc2626)', marginTop: 4 } }, errText(tunnelCfg.err)) : null,
               ) : null,
+              // 自建中转：已保存摘要 + 修改入口（非编辑态）
+              selfhostMode && !selfhostCfg ? h('div', { style: { ...styles.muted } },
+                fmt(t, 'selfhostSummary', { url: selfhostView.publicUrl || '—', ssh: `${selfhostView.sshTarget || '—'}:${selfhostView.sshPort}` }),
+                h('button', { style: { ...styles.btn, height: 26, padding: '0 10px', fontSize: 12, marginLeft: 8 }, onClick: toggleSelfhostForm }, t('selfhostEdit')),
+                h('div', { style: { ...styles.muted, marginTop: 4 } }, t('selfhostHow')),
+                h('a', { href: SELFHOST_DOC_URL, target: '_blank', rel: 'noreferrer', style: { color: 'var(--dsw-alias-brand-primary,#4f6ef7)', textDecoration: 'underline' } }, t('selfhostDocs')),
+                !selfhostView.publicUrl || !selfhostView.sshTarget ? h('div', { style: { marginTop: 2, color: 'var(--dsw-alias-state-error-primary,#dc2626)' } }, t('selfhostNeedCfg')) : null,
+              ) : null,
+              // 自建中转编辑表单：公网入口 + SSH 连接参数。私钥不落盘，只保存路径。
+              selfhostCfg ? h('div', { style: { marginTop: 6, fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', lineHeight: 1.6 } },
+                h('label', { style: styles.fieldLabel }, t('selfhostUrlLabel'),
+                  h('input', {
+                    style: styles.fieldInput, type: 'url', inputMode: 'url', placeholder: 'https://pocket.example.com',
+                    value: selfhostCfg.publicUrl ?? '', autoFocus: true,
+                    onChange: (e) => setSelfhostCfg((c) => ({ ...c, publicUrl: e.target.value.trim(), err: null })),
+                    onKeyDown: (e) => { if (e.key === 'Enter') saveSelfhostTunnel(); if (e.key === 'Escape') setSelfhostCfg(null); },
+                  })),
+                h('label', { style: { ...styles.fieldLabel, marginTop: 8 } }, t('selfhostTargetLabel'),
+                  h('input', {
+                    style: styles.fieldInput, type: 'text', placeholder: 'admin@your-server.com',
+                    value: selfhostCfg.sshTarget ?? '',
+                    onChange: (e) => setSelfhostCfg((c) => ({ ...c, sshTarget: e.target.value.trim(), err: null })),
+                    onKeyDown: (e) => { if (e.key === 'Enter') saveSelfhostTunnel(); if (e.key === 'Escape') setSelfhostCfg(null); },
+                  })),
+                h('div', { style: { display: 'flex', gap: 12, marginTop: 8 } },
+                  h('label', { style: { ...styles.fieldLabel, flex: '0 0 96px' } }, t('selfhostSshPortLabel'),
+                    h('input', {
+                      style: styles.fieldInput, type: 'number', min: 1, max: 65535,
+                      value: selfhostCfg.sshPort ?? '',
+                      onChange: (e) => setSelfhostCfg((c) => ({ ...c, sshPort: e.target.value, err: null })),
+                    })),
+                  h('label', { style: { ...styles.fieldLabel, flex: 1, minWidth: 0 } }, t('selfhostRemotePortLabel'),
+                    h('input', {
+                      style: styles.fieldInput, type: 'number', min: 1, max: 65535,
+                      value: selfhostCfg.remotePort ?? '',
+                      onChange: (e) => setSelfhostCfg((c) => ({ ...c, remotePort: e.target.value, err: null })),
+                    })),
+                ),
+                h('label', { style: { ...styles.fieldLabel, marginTop: 8 } }, t('selfhostKeyLabel'),
+                  h('input', {
+                    style: { ...styles.fieldInput, fontFamily: 'ui-monospace,Menlo,monospace' }, type: 'text', placeholder: '~/.ssh/id_ed25519',
+                    value: selfhostCfg.identityFile ?? '',
+                    onChange: (e) => setSelfhostCfg((c) => ({ ...c, identityFile: e.target.value.trim(), err: null })),
+                    onKeyDown: (e) => { if (e.key === 'Enter') saveSelfhostTunnel(); if (e.key === 'Escape') setSelfhostCfg(null); },
+                  })),
+                h('div', { style: { marginTop: 10, display: 'flex', gap: 8 } },
+                  h('button', { style: { ...styles.btn, height: 26, padding: '0 10px', fontSize: 12 }, onClick: saveSelfhostTunnel }, t('save')),
+                  h('button', { style: { ...styles.btn, height: 26, padding: '0 10px', fontSize: 12 }, onClick: () => setSelfhostCfg(null) }, t('cancel')),
+                ),
+                h('div', { style: { ...styles.muted, marginTop: 8 } }, t('selfhostHow')),
+                h('div', { style: { ...styles.muted, marginTop: 4 } }, h('a', { href: SELFHOST_DOC_URL, target: '_blank', rel: 'noreferrer', style: { color: 'var(--dsw-alias-brand-primary,#4f6ef7)', textDecoration: 'underline' } }, t('selfhostDocs'))),
+                h('div', { style: { marginTop: 4, fontSize: 11, color: 'var(--dsw-alias-state-warn-primary,#b45309)', lineHeight: 1.5 } }, t('selfhostSecurity')),
+                selfhostCfg.err ? h('div', { style: { color: 'var(--dsw-alias-state-error-primary,#dc2626)', marginTop: 4 } }, errText(selfhostCfg.err)) : null,
+              ) : null,
             ),
           ),
           // 访问密码行：值 + 自定义（自定义输入态整体替换）
@@ -618,7 +741,8 @@ function PocketSettingsTab({ rpcCall, t }) {
               h('div', { style: { marginTop: 6 } },
                 customPin?.which === 'public' ? customPinRow('public') : null,
                 status?.publicPinCustom ? h('div', { style: { ...styles.warn } }, t('pinCustomHint')) : null,
-                namedMode ? h('div', { style: { ...styles.warn } }, t('namedSecurity')) : null))
+                tunnelRunningMode === 'named' ? h('div', { style: { ...styles.warn } }, t('namedSecurity')) : null,
+                tunnelRunningMode === 'selfhost' ? h('div', { style: { ...styles.warn } }, t('selfhostSecurity')) : null))
             : null,
         )
         : null,
@@ -695,7 +819,7 @@ function PocketSettingsTab({ rpcCall, t }) {
 
     // 页面最底部：反馈入口
     h('div', { style: { ...styles.block, textAlign: 'center' } },
-      h('a', { href: 'https://github.com/shaobeichen/dsh-pocket/issues', target: '_blank', rel: 'noreferrer', style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', textDecoration: 'none' } },
+      h('a', { href: 'https://github.com/1xplore/dsh-pocket/issues', target: '_blank', rel: 'noreferrer', style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', textDecoration: 'none' } },
         t('feedback')),
     ),
   );
@@ -763,4 +887,4 @@ export function apply(ctx) {
   );
 }
 
-export { name, inject, redactStatus };
+export { name, inject, redactStatus, PocketSettingsTab, POCKET_ZH, POCKET_EN, POCKET_JA };

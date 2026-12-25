@@ -41,6 +41,10 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // client/index.jsx
 var index_exports = {};
 __export(index_exports, {
+  POCKET_EN: () => en2,
+  POCKET_JA: () => ja2,
+  POCKET_ZH: () => zh2,
+  PocketSettingsTab: () => PocketSettingsTab,
   apply: () => apply,
   inject: () => inject,
   name: () => name,
@@ -68,6 +72,12 @@ var POCKET_ENDPOINTS = Object.freeze({
   mobileRightbarSetEnabled: "mobile.rightbar.setEnabled",
   pinSetCustom: "pin.setCustom",
   pocketReset: "pocket.reset"
+});
+var DEFAULT_TUNNEL_CONFIG = Object.freeze({
+  mode: "quick",
+  hostname: "",
+  tokenSet: false,
+  selfhost: Object.freeze({ publicUrl: "", sshTarget: "", sshPort: 22, identityFile: "", remotePort: 18081 })
 });
 function compareVersions(a, b) {
   const pa = String(a).replace(/^[vV]/, "").split(".");
@@ -108,12 +118,35 @@ function redactStatus(s) {
     lanIpOverride: s?.lanIpOverride ?? "",
     tunnelRunning: s?.tunnelRunning === true,
     tunnelUrl: s?.tunnelUrl ?? null,
+    tunnelActiveMode: s?.tunnelActiveMode ?? null,
+    tunnelActiveConfig: s?.tunnelActiveConfig ?? null,
     tunnelQr: s?.tunnelQr ?? null,
     tunnelState: s?.tunnelState ?? { phase: "idle" },
     // 就绪度快照（自愈排障用；只有计数/时间戳/错误文案，无敏感信息）
     tunnelHealth: s?.tunnelHealth ?? null,
-    tunnelConfig: s?.tunnelConfig ?? { mode: "quick", hostname: "", tokenSet: false },
+    tunnelConfig: s?.tunnelConfig ?? DEFAULT_TUNNEL_CONFIG,
     dshPort: s?.dshPort ?? null
+  };
+}
+function tunnelRunState(status) {
+  const tunnelUrl = status?.tunnelUrl ?? null;
+  const config = status?.tunnelConfig ?? DEFAULT_TUNNEL_CONFIG;
+  const selfhost = config.selfhost ?? DEFAULT_TUNNEL_CONFIG.selfhost;
+  const urlSaysQuick = /^https:\/\/[^/]+\.trycloudflare\.com(?::\d+)?(?:\/|$)/i.test(tunnelUrl ?? "");
+  const runningMode = tunnelUrl ? status?.tunnelActiveMode ?? (urlSaysQuick ? "quick" : config.mode) : null;
+  const activeConfig = status?.tunnelActiveConfig ?? null;
+  let configChanged = false;
+  if (tunnelUrl && activeConfig?.mode === config.mode) {
+    if (config.mode === "selfhost") {
+      configChanged = ["publicUrl", "sshTarget", "sshPort", "identityFile", "remotePort"].some((key) => activeConfig.selfhost?.[key] !== selfhost[key]);
+    } else if (config.mode === "named") {
+      configChanged = activeConfig.hostname !== config.hostname;
+    }
+  }
+  return {
+    runningMode,
+    configChanged,
+    takeEffect: Boolean(tunnelUrl && (runningMode && runningMode !== config.mode || configChanged))
   };
 }
 
@@ -2119,7 +2152,7 @@ var zh2 = {
   "resetGo": "\u6062\u590D",
   "resetIntro": "\u8BBE\u7F6E\u641E\u51FA\u95EE\u9898\u65F6\u7684\u4E34\u65F6\u515C\u5E95\uFF1A\u6E05\u7A7A\u672C\u673A\u914D\u7F6E\u5E76\u91CD\u8BBE\u968F\u673A\u5BC6\u7801\uFF08DSH \u7684\u4F1A\u8BDD\u3001\u6A21\u578B\u3001\u63D2\u4EF6\u914D\u7F6E\u4E0D\u53D7\u5F71\u54CD\uFF09",
   "resetTitle": "\u26A0\uFE0F \u786E\u8BA4\u6062\u590D\u51FA\u5382\u8BBE\u7F6E\uFF1F",
-  "resetBody": "\u5C06\u6E05\u7A7A\u5E76\u6062\u590D\u9ED8\u8BA4\uFF1A\n\u2460 \u5F00\u5173\uFF1A\u5C40\u57DF\u7F51\u8BBF\u95EE=\u5F00\u3001\u8BBF\u95EE\u5BC6\u7801=\u5F00\u3001\u624B\u673A\u7AEF\u53F3\u8FB9\u680F=\u5F00\u3001\u5C40\u57DF\u7F51\u5730\u5740=\u81EA\u52A8\n\u2461 \u516C\u7F51\uFF1A\u6A21\u5F0F\u56DE\u5230\u968F\u673A\u57DF\u540D\uFF0C\u6E05\u7A7A Tunnel Token \u4E0E\u56FA\u5B9A\u57DF\u540D\uFF0C\u5E76\u5173\u95ED\u6B63\u5728\u8FD0\u884C\u7684\u516C\u7F51\n\u2462 \u5BC6\u7801\uFF1A\u516C\u7F51\u548C\u5C40\u57DF\u7F51\u90FD\u6362\u6210\u65B0\u7684\u968F\u673A 8 \u4F4D\u5BC6\u7801\uFF08\u65E7\u5BC6\u7801\u7ACB\u5373\u4F5C\u5E9F\uFF0C\u624B\u673A\u9700\u91CD\u65B0\u8F93\u5165\uFF09\n\nDSH \u81EA\u8EAB\u7684\u4F1A\u8BDD\u3001\u6A21\u578B\u3001\u63D2\u4EF6\u914D\u7F6E\u4E0D\u53D7\u5F71\u54CD\uFF1B\u6B64\u64CD\u4F5C\u4E0D\u53EF\u64A4\u9500\u3002",
+  "resetBody": "\u5C06\u6E05\u7A7A\u5E76\u6062\u590D\u9ED8\u8BA4\uFF1A\n\u2460 \u5F00\u5173\uFF1A\u5C40\u57DF\u7F51\u8BBF\u95EE=\u5F00\u3001\u8BBF\u95EE\u5BC6\u7801=\u5F00\u3001\u624B\u673A\u7AEF\u53F3\u8FB9\u680F=\u5F00\u3001\u5C40\u57DF\u7F51\u5730\u5740=\u81EA\u52A8\n\u2461 \u516C\u7F51\uFF1A\u6A21\u5F0F\u56DE\u5230\u968F\u673A\u57DF\u540D\uFF0C\u6E05\u7A7A Tunnel Token\u3001\u56FA\u5B9A\u57DF\u540D\u4E0E\u81EA\u5EFA\u4E2D\u8F6C\u914D\u7F6E\uFF0C\u5E76\u5173\u95ED\u6B63\u5728\u8FD0\u884C\u7684\u516C\u7F51\n\u2462 \u5BC6\u7801\uFF1A\u516C\u7F51\u548C\u5C40\u57DF\u7F51\u90FD\u6362\u6210\u65B0\u7684\u968F\u673A 8 \u4F4D\u5BC6\u7801\uFF08\u65E7\u5BC6\u7801\u7ACB\u5373\u4F5C\u5E9F\uFF0C\u624B\u673A\u9700\u91CD\u65B0\u8F93\u5165\uFF09\n\nDSH \u81EA\u8EAB\u7684\u4F1A\u8BDD\u3001\u6A21\u578B\u3001\u63D2\u4EF6\u914D\u7F6E\u4E0D\u53D7\u5F71\u54CD\uFF1B\u6B64\u64CD\u4F5C\u4E0D\u53EF\u64A4\u9500\u3002",
   "resetConfirm": "\u786E\u8BA4\u6062\u590D",
   "resetDone": "\u2705 \u5DF2\u6062\u590D\u51FA\u5382\u8BBE\u7F6E\uFF1A\u8BBE\u7F6E\u5DF2\u6E05\u7A7A\uFF0C\u5BC6\u7801\u5DF2\u6362\u65B0\uFF08\u624B\u673A\u9700\u91CD\u65B0\u8F93\u5165\uFF09",
   "resetFailed": "\u274C \u6062\u590D\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5",
@@ -2157,7 +2190,7 @@ var zh2 = {
   "wanHint": "\u4EFB\u4F55\u7F51\u7EDC\u626B\u7801\u5373\u7528\uFF08URL \u6BCF\u6B21\u91CD\u542F\u81EA\u52A8\u6362\u65B0\uFF09",
   "wanPin": "\u{1F510} \u8BBF\u95EE\u5BC6\u7801\uFF1A{pin}\uFF08\u6BCF\u6B21\u5F00\u542F\u516C\u7F51\u53D8\u65B0\uFF1B\u624B\u673A\u6253\u5F00\u94FE\u63A5\u9700\u8F93\u5165\u6B64\u5BC6\u7801\uFF09",
   "wanPinCustom": "\u{1F510} \u8BBF\u95EE\u5BC6\u7801\uFF1A{pin}\uFF08\u81EA\u5B9A\u4E49\uFF0C\u5F00\u542F\u516C\u7F51\u4E0D\u518D\u81EA\u52A8\u6362\u65B0\uFF09",
-  "wanEphemeralWarn": "\u26A0\uFE0F \u516C\u7F51\u94FE\u63A5\u4EC5\u5728\u672C\u6B21\u5F00\u542F\u671F\u95F4\u6709\u6548\uFF1A\u5173\u95ED\u6216\u91CD\u542F\u540E\u5931\u6548\uFF0C\u5E76\u53EF\u80FD\u88AB\u4ED6\u4EBA\u590D\u7528\u4E3A\u964C\u751F\u7F51\u7AD9\u3002\u8BF7\u52FF\u6536\u85CF\uFF0C\u6BCF\u6B21\u4ECE\u672C\u9875\u626B\u300C\u5F53\u524D\u300D\u4E8C\u7EF4\u7801\u3002\u9700\u8981\u56FA\u5B9A\u4E0D\u53D8\u7684\u5730\u5740\u8BF7\u7528\u4E0B\u65B9\u300C\u56FA\u5B9A\u57DF\u540D\u300D\u3002",
+  "wanEphemeralWarn": "\u26A0\uFE0F \u516C\u7F51\u94FE\u63A5\u4EC5\u5728\u672C\u6B21\u5F00\u542F\u671F\u95F4\u6709\u6548\uFF1A\u5173\u95ED\u6216\u91CD\u542F\u540E\u5931\u6548\uFF0C\u5E76\u53EF\u80FD\u88AB\u4ED6\u4EBA\u590D\u7528\u4E3A\u964C\u751F\u7F51\u7AD9\u3002\u8BF7\u52FF\u6536\u85CF\uFF0C\u6BCF\u6B21\u4ECE\u672C\u9875\u626B\u300C\u5F53\u524D\u300D\u4E8C\u7EF4\u7801\u3002\u9700\u8981\u56FA\u5B9A\u4E0D\u53D8\u7684\u5730\u5740\u8BF7\u7528\u300C\u56FA\u5B9A\u57DF\u540D\u300D\u6216\u300C\u81EA\u5EFA\u4E2D\u8F6C\u300D\u3002",
   "stopTunnel": "\u5173\u95ED\u516C\u7F51",
   "enable": "\u5F00\u542F\u516C\u7F51\u8BBF\u95EE",
   "opening": "\u5F00\u542F\u4E2D\u2026",
@@ -2166,6 +2199,7 @@ var zh2 = {
   "tunnelMode": "\u516C\u7F51\u6A21\u5F0F\uFF1A",
   "modeQuick": "\u968F\u673A\u57DF\u540D\uFF08\u9ED8\u8BA4\uFF09",
   "modeNamed": "\u56FA\u5B9A\u57DF\u540D",
+  "modeSelfhost": "\u81EA\u5EFA\u4E2D\u8F6C",
   "namedSummary": "\u56FA\u5B9A\u57DF\u540D\uFF1A{host} \xB7 Token {token}",
   "namedTokenSet": "\u5DF2\u914D\u7F6E",
   "namedTokenMissing": "\u672A\u914D\u7F6E",
@@ -2177,6 +2211,20 @@ var zh2 = {
   "namedNeedCfg": "\u8BF7\u5148\u586B\u5199\u56FA\u5B9A\u57DF\u540D\u4E0E Tunnel Token",
   "namedRunningHint": "\u56FA\u5B9A\u57DF\u540D\uFF08Cloudflare \u547D\u540D\u96A7\u9053\uFF09\u2014\u2014\u5730\u5740\u4E0D\u968F\u91CD\u542F\u53D8\u5316",
   "namedTakeEffect": "\u5DF2\u4FDD\u5B58\u56FA\u5B9A\u57DF\u540D\u914D\u7F6E\u2014\u2014\u9700\u5173\u95ED\u5E76\u91CD\u65B0\u5F00\u542F\u516C\u7F51\u8BBF\u95EE\u540E\u751F\u6548",
+  "modeTakeEffect": "\u5730\u5740\u914D\u7F6E\u5DF2\u66F4\u6539\u2014\u2014\u9700\u5173\u95ED\u5E76\u91CD\u65B0\u5F00\u542F\u516C\u7F51\u8BBF\u95EE\u540E\u751F\u6548",
+  "selfhostSummary": "\u81EA\u5EFA\u4E2D\u8F6C\uFF1A{url} \xB7 SSH {ssh}",
+  "selfhostEdit": "\u4FEE\u6539",
+  "selfhostUrlLabel": "\u516C\u7F51 HTTPS \u5165\u53E3\uFF08\u53EA\u586B\u6E90\u7AD9\uFF0C\u4E0D\u5E26\u8DEF\u5F84\uFF09\uFF1A",
+  "selfhostTargetLabel": "SSH \u76EE\u6807\uFF08user@host \u6216 ~/.ssh/config \u522B\u540D\uFF09\uFF1A",
+  "selfhostSshPortLabel": "SSH \u7AEF\u53E3",
+  "selfhostRemotePortLabel": "\u670D\u52A1\u5668\u56DE\u73AF\u7AEF\u53E3",
+  "selfhostKeyLabel": "SSH \u79C1\u94A5\u8DEF\u5F84\uFF08\u53EF\u9009\uFF1B\u7559\u7A7A\u4F7F\u7528 ssh \u9ED8\u8BA4\u5BC6\u94A5/agent\uFF09\uFF1A",
+  "selfhostHow": "\u5728\u81EA\u5DF1\u7684\u670D\u52A1\u5668 nginx \u4E2D\u628A\u6B64 HTTPS \u57DF\u540D\u53CD\u4EE3\u5230 127.0.0.1:\u670D\u52A1\u5668\u56DE\u73AF\u7AEF\u53E3\uFF08\u4FDD\u7559 Host\uFF09\uFF1B\u672C\u673A\u7528\u5BC6\u94A5\u8BA4\u8BC1\u4E3B\u52A8\u6267\u884C ssh -R\uFF0C\u65E0\u9700\u5728\u5BB6\u5BBD/\u8DEF\u7531\u5668\u4E0A\u5F00\u5165\u7AD9\u7AEF\u53E3\u3002",
+  "selfhostDocs": "\u67E5\u770B\u81EA\u5EFA\u4E2D\u8F6C\u90E8\u7F72\u6307\u5357",
+  "selfhostSecurity": "\u56FA\u5B9A\u516C\u7F51\u5165\u53E3\u66F4\u6613\u88AB\u626B\u63CF\uFF0C\u8BF7\u8BBE\u7F6E\u81EA\u5B9A\u4E49\u5F3A PIN\u3002\u63D2\u4EF6\u53EA\u4FDD\u5B58\u79C1\u94A5\u8DEF\u5F84\u3001\u4E0D\u8BFB\u53D6\u79C1\u94A5\u5185\u5BB9\uFF1B\u9996\u6B21\u8FDE\u63A5\u6309 TOFU \u4FE1\u4EFB\u4E3B\u673A\u5BC6\u94A5\uFF0C\u4E4B\u540E\u5BC6\u94A5\u53D8\u5316\u4F1A\u88AB\u62D2\u7EDD\u3002",
+  "selfhostNeedCfg": "\u8BF7\u5148\u586B\u5199\u516C\u7F51 HTTPS \u5165\u53E3\u4E0E SSH \u76EE\u6807",
+  "selfhostRunningHint": "\u81EA\u5EFA\u4E2D\u8F6C\uFF08SSH \u53CD\u5411\u96A7\u9053\uFF09\u2014\u2014\u5730\u5740\u56FA\u5B9A\uFF0C\u4E0D\u7ECF\u8FC7 Cloudflare",
+  "selfhostConnecting": "\u23F3 \u6B63\u5728\u5EFA\u7ACB SSH \u53CD\u5411\u96A7\u9053 \xB7 \u5DF2\u7B49\u5F85 {s} \u79D2",
   "disclaimerTitle": "\u26A0\uFE0F \u5B89\u5168\u514D\u8D23\u58F0\u660E",
   "disclaimerBody": "\u5F00\u542F\u516C\u7F51 = \u628A\u672C\u673A DSH\uFF08\u80FD\u6267\u884C\u4EE3\u7801\uFF09\u66B4\u9732\u5230\u4E92\u8054\u7F51\u3002\u4EFB\u4F55\u4EBA\u62FF\u5230\u516C\u7F51\u94FE\u63A5\u548C\u5BC6\u7801\uFF0C\u90FD\u80FD\u8BBF\u95EE\u751A\u81F3\u64CD\u4F5C\u4F60\u7684\u7535\u8111\u3002\u8BF7\u786E\u8BA4\uFF1A\u2460 \u4F7F\u7528\u81EA\u5B9A\u4E49\u5F3A\u5BC6\u7801\u6216\u59A5\u5584\u4FDD\u7BA1\u81EA\u52A8\u5BC6\u7801\uFF1B\u2461 \u7528\u5B8C\u7ACB\u5373\u300C\u5173\u95ED\u516C\u7F51\u300D\uFF1B\u2462 \u516C\u53F8/\u6D89\u5BC6\u7F51\u7EDC\u8BF7\u5148\u786E\u8BA4\u5408\u89C4\u3002",
   "disclaimerAgree": "\u6211\u5DF2\u77E5\u60C5\uFF0C\u540C\u610F\u5F00\u542F",
@@ -2222,7 +2270,7 @@ var en2 = {
   "resetGo": "Reset",
   "resetIntro": "Temporary fallback when settings break: clear local config and re-roll random PINs (DSH sessions, models and plugin config are untouched)",
   "resetTitle": "\u26A0\uFE0F Confirm factory reset?",
-  "resetBody": "This clears and restores defaults:\n\u2460 Switches: LAN access on, access PIN on, mobile right sidebar on, LAN address auto\n\u2461 Public: mode back to random URL, Tunnel Token and fixed domain cleared, and any running tunnel is stopped\n\u2462 PINs: both public and LAN become new random 8-character PINs (old ones stop working; the phone must re-enter)\n\nYour DSH sessions, models and plugin config are untouched. This cannot be undone.",
+  "resetBody": "This clears and restores defaults:\n\u2460 Switches: LAN access on, access PIN on, mobile right sidebar on, LAN address auto\n\u2461 Public: mode back to random URL; Tunnel Token, fixed domain and self-hosted relay config cleared; any running tunnel is stopped\n\u2462 PINs: both public and LAN become new random 8-character PINs (old ones stop working; the phone must re-enter)\n\nYour DSH sessions, models and plugin config are untouched. This cannot be undone.",
   "resetConfirm": "Reset",
   "resetDone": "\u2705 Factory reset done: settings cleared and PINs re-rolled (re-enter the PIN on your phone)",
   "resetFailed": "\u274C Reset failed \u2014 please retry",
@@ -2260,7 +2308,7 @@ var en2 = {
   "wanHint": "Scan from any network (the URL changes on every restart)",
   "wanPin": "\u{1F510} PIN: {pin} (changes each time the tunnel is enabled; required on the phone)",
   "wanPinCustom": "\u{1F510} PIN: {pin} (custom \u2014 not rotated on tunnel start)",
-  "wanEphemeralWarn": '\u26A0\uFE0F The public link is valid only for this session: it stops working after you close or restart, and may be reused by someone else for an unrelated site. Do not bookmark it \u2014 scan the CURRENT QR code from this page each time. For a permanent address use "Fixed domain" below.',
+  "wanEphemeralWarn": '\u26A0\uFE0F The public link is valid only for this session: it stops working after you close or restart, and may be reused by someone else for an unrelated site. Do not bookmark it \u2014 scan the CURRENT QR code from this page each time. For a permanent address use "Fixed domain" or "Self-hosted".',
   "stopTunnel": "Stop",
   "enable": "Enable anywhere",
   "opening": "Enabling\u2026",
@@ -2269,6 +2317,7 @@ var en2 = {
   "tunnelMode": "Mode:",
   "modeQuick": "Random URL (default)",
   "modeNamed": "Fixed domain",
+  "modeSelfhost": "Self-hosted",
   "namedSummary": "Fixed domain: {host} \xB7 Token {token}",
   "namedTokenSet": "configured",
   "namedTokenMissing": "not set",
@@ -2280,6 +2329,20 @@ var en2 = {
   "namedNeedCfg": "Set the fixed domain and Tunnel Token first",
   "namedRunningHint": "Fixed domain (Cloudflare named tunnel) \u2014 the URL no longer changes on restart",
   "namedTakeEffect": "Fixed-domain config saved \u2014 turn public access off and on again to take effect",
+  "modeTakeEffect": "Address configuration changed \u2014 turn public access off and on again to apply it",
+  "selfhostSummary": "Self-hosted relay: {url} \xB7 SSH {ssh}",
+  "selfhostEdit": "Edit",
+  "selfhostUrlLabel": "Public HTTPS origin (no path):",
+  "selfhostTargetLabel": "SSH target (user@host or ~/.ssh/config alias):",
+  "selfhostSshPortLabel": "SSH port",
+  "selfhostRemotePortLabel": "Server loopback port",
+  "selfhostKeyLabel": "SSH private key path (optional; blank uses ssh defaults/agent):",
+  "selfhostHow": "Reverse-proxy this HTTPS domain to 127.0.0.1:<server loopback port> in your own nginx (keep Host). The plugin runs an outbound ssh -R from this computer with key auth, so no inbound port is needed on your home network.",
+  "selfhostDocs": "Read the self-hosted setup guide",
+  "selfhostSecurity": "A fixed public origin is easier to scan \u2014 set a strong custom PIN. The plugin stores only the key path, never the private key. The first SSH connection trusts the host key on first use (TOFU); later key changes are rejected.",
+  "selfhostNeedCfg": "Set the HTTPS origin and SSH target first",
+  "selfhostRunningHint": "Self-hosted relay (SSH reverse tunnel) \u2014 fixed URL, no Cloudflare hop",
+  "selfhostConnecting": "\u23F3 Establishing SSH reverse tunnel \xB7 {s}s elapsed",
   "disclaimerTitle": "\u26A0\uFE0F Security disclaimer",
   "disclaimerBody": "Enabling public access exposes this computer\u2019s DSH (which can execute code) to the internet. Anyone with the public link and PIN can reach \u2014 and operate \u2014 your computer. Please confirm: \u2460 use a strong custom PIN or keep the auto-generated one safe; \u2461 turn public access OFF as soon as you\u2019re done; \u2462 on a corporate/classified network, confirm compliance first.",
   "disclaimerAgree": "I understand and agree",
@@ -2325,7 +2388,7 @@ var ja2 = {
   "resetGo": "\u30EA\u30BB\u30C3\u30C8",
   "resetIntro": "\u8A2D\u5B9A\u3067\u554F\u984C\u304C\u8D77\u304D\u305F\u3068\u304D\u306E\u7DCA\u6025\u7528\uFF1A\u3053\u306E\u30DE\u30B7\u30F3\u306E\u8A2D\u5B9A\u3092\u6D88\u53BB\u3057\u3001\u30E9\u30F3\u30C0\u30E0\u306A PIN \u3092\u518D\u8A2D\u5B9A\u3057\u307E\u3059\uFF08DSH \u306E\u30BB\u30C3\u30B7\u30E7\u30F3\u3001\u30E2\u30C7\u30EB\u3001\u30D7\u30E9\u30B0\u30A4\u30F3\u8A2D\u5B9A\u306B\u306F\u5F71\u97FF\u3057\u307E\u305B\u3093\uFF09",
   "resetTitle": "\u26A0\uFE0F \u5DE5\u5834\u51FA\u8377\u6642\u306E\u8A2D\u5B9A\u306B\u623B\u3057\u307E\u3059\u304B\uFF1F",
-  "resetBody": "\u6B21\u3092\u6D88\u53BB\u3057\u3001\u521D\u671F\u72B6\u614B\u306B\u623B\u3057\u307E\u3059\uFF1A\n\u2460 \u30B9\u30A4\u30C3\u30C1\u985E\uFF1ALAN \u30A2\u30AF\u30BB\u30B9\uFF1D\u30AA\u30F3\u3001\u30A2\u30AF\u30BB\u30B9 PIN\uFF1D\u30AA\u30F3\u3001\u30E2\u30D0\u30A4\u30EB\u53F3\u30B5\u30A4\u30C9\u30D0\u30FC\uFF1D\u30AA\u30F3\u3001LAN \u30A2\u30C9\u30EC\u30B9\uFF1D\u81EA\u52D5\n\u2461 \u30D1\u30D6\u30EA\u30C3\u30AF\uFF1A\u30E9\u30F3\u30C0\u30E0 URL \u30E2\u30FC\u30C9\u306B\u623B\u3057\u3001Tunnel Token \u3068\u56FA\u5B9A\u30C9\u30E1\u30A4\u30F3\u3092\u6D88\u53BB\u3057\u3001\u5B9F\u884C\u4E2D\u306E\u30D1\u30D6\u30EA\u30C3\u30AF\u30A2\u30AF\u30BB\u30B9\u3092\u505C\u6B62\n\u2462 PIN\uFF1A\u30D1\u30D6\u30EA\u30C3\u30AF\u7528\u3068 LAN \u7528\u306E\u4E21\u65B9\u3092\u65B0\u3057\u3044\u30E9\u30F3\u30C0\u30E0\u306A 8 \u6587\u5B57\u306E PIN \u306B\u5909\u66F4\uFF08\u53E4\u3044 PIN \u306F\u5373\u5EA7\u306B\u7121\u52B9\u306B\u306A\u308A\u3001\u30B9\u30DE\u30DB\u3067\u518D\u5165\u529B\u304C\u5FC5\u8981\u3067\u3059\uFF09\n\nDSH \u306E\u30BB\u30C3\u30B7\u30E7\u30F3\u3001\u30E2\u30C7\u30EB\u3001\u30D7\u30E9\u30B0\u30A4\u30F3\u8A2D\u5B9A\u306B\u306F\u5F71\u97FF\u3057\u307E\u305B\u3093\u3002\u3053\u306E\u64CD\u4F5C\u306F\u53D6\u308A\u6D88\u305B\u307E\u305B\u3093\u3002",
+  "resetBody": "\u6B21\u3092\u6D88\u53BB\u3057\u3001\u521D\u671F\u72B6\u614B\u306B\u623B\u3057\u307E\u3059\uFF1A\n\u2460 \u30B9\u30A4\u30C3\u30C1\u985E\uFF1ALAN \u30A2\u30AF\u30BB\u30B9\uFF1D\u30AA\u30F3\u3001\u30A2\u30AF\u30BB\u30B9 PIN\uFF1D\u30AA\u30F3\u3001\u30E2\u30D0\u30A4\u30EB\u53F3\u30B5\u30A4\u30C9\u30D0\u30FC\uFF1D\u30AA\u30F3\u3001LAN \u30A2\u30C9\u30EC\u30B9\uFF1D\u81EA\u52D5\n\u2461 \u30D1\u30D6\u30EA\u30C3\u30AF\uFF1A\u30E9\u30F3\u30C0\u30E0 URL \u30E2\u30FC\u30C9\u306B\u623B\u3057\u3001Tunnel Token\u30FB\u56FA\u5B9A\u30C9\u30E1\u30A4\u30F3\u30FB\u81EA\u5DF1\u30DB\u30B9\u30C8\u4E2D\u7D99\u306E\u8A2D\u5B9A\u3092\u6D88\u53BB\u3057\u3001\u5B9F\u884C\u4E2D\u306E\u30D1\u30D6\u30EA\u30C3\u30AF\u30A2\u30AF\u30BB\u30B9\u3092\u505C\u6B62\n\u2462 PIN\uFF1A\u30D1\u30D6\u30EA\u30C3\u30AF\u7528\u3068 LAN \u7528\u306E\u4E21\u65B9\u3092\u65B0\u3057\u3044\u30E9\u30F3\u30C0\u30E0\u306A 8 \u6587\u5B57\u306E PIN \u306B\u5909\u66F4\uFF08\u53E4\u3044 PIN \u306F\u5373\u5EA7\u306B\u7121\u52B9\u306B\u306A\u308A\u3001\u30B9\u30DE\u30DB\u3067\u518D\u5165\u529B\u304C\u5FC5\u8981\u3067\u3059\uFF09\n\nDSH \u306E\u30BB\u30C3\u30B7\u30E7\u30F3\u3001\u30E2\u30C7\u30EB\u3001\u30D7\u30E9\u30B0\u30A4\u30F3\u8A2D\u5B9A\u306B\u306F\u5F71\u97FF\u3057\u307E\u305B\u3093\u3002\u3053\u306E\u64CD\u4F5C\u306F\u53D6\u308A\u6D88\u305B\u307E\u305B\u3093\u3002",
   "resetConfirm": "\u30EA\u30BB\u30C3\u30C8\u3059\u308B",
   "resetDone": "\u2705 \u5DE5\u5834\u51FA\u8377\u6642\u306E\u8A2D\u5B9A\u306B\u623B\u3057\u307E\u3057\u305F\uFF1A\u8A2D\u5B9A\u3092\u6D88\u53BB\u3057\u3001PIN \u3092\u518D\u8A2D\u5B9A\u3057\u307E\u3057\u305F\uFF08\u30B9\u30DE\u30DB\u3067 PIN \u3092\u518D\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044\uFF09",
   "resetFailed": "\u274C \u30EA\u30BB\u30C3\u30C8\u306B\u5931\u6557\u3057\u307E\u3057\u305F \u2014 \u3082\u3046\u4E00\u5EA6\u304A\u8A66\u3057\u304F\u3060\u3055\u3044",
@@ -2363,7 +2426,7 @@ var ja2 = {
   "wanHint": "\u3069\u306E\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u304B\u3089\u3067\u3082 QR \u30B3\u30FC\u30C9\u3067\u4F7F\u3048\u307E\u3059\uFF08URL \u306F\u518D\u8D77\u52D5\u306E\u305F\u3073\u306B\u81EA\u52D5\u3067\u65B0\u3057\u304F\u306A\u308A\u307E\u3059\uFF09",
   "wanPin": "\u{1F510} \u30A2\u30AF\u30BB\u30B9 PIN\uFF1A{pin}\uFF08\u30D1\u30D6\u30EA\u30C3\u30AF\u3092\u6709\u52B9\u5316\u3059\u308B\u305F\u3073\u306B\u65B0\u3057\u304F\u306A\u308A\u307E\u3059\u3002\u30B9\u30DE\u30DB\u3067\u30EA\u30F3\u30AF\u3092\u958B\u304F\u3068\u304D\u306B\u5FC5\u8981\u3067\u3059\uFF09",
   "wanPinCustom": "\u{1F510} \u30A2\u30AF\u30BB\u30B9 PIN\uFF1A{pin}\uFF08\u30AB\u30B9\u30BF\u30E0\u3002\u30D1\u30D6\u30EA\u30C3\u30AF\u958B\u59CB\u6642\u306B\u81EA\u52D5\u3067\u306F\u65B0\u3057\u304F\u306A\u308A\u307E\u305B\u3093\uFF09",
-  "wanEphemeralWarn": "\u26A0\uFE0F \u30D1\u30D6\u30EA\u30C3\u30AF\u30EA\u30F3\u30AF\u306F\u4ECA\u56DE\u306E\u6709\u52B9\u5316\u671F\u9593\u4E2D\u306E\u307F\u6709\u52B9\u3067\u3059\uFF1A\u30AA\u30D5\u306B\u3059\u308B\u304B\u518D\u8D77\u52D5\u3059\u308B\u3068\u7121\u52B9\u306B\u306A\u308A\u3001\u4ED6\u4EBA\u304C\u5225\u306E\u30B5\u30A4\u30C8\u306B\u518D\u5229\u7528\u3059\u308B\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002\u30D6\u30C3\u30AF\u30DE\u30FC\u30AF\u305B\u305A\u3001\u6BCE\u56DE\u3053\u306E\u30DA\u30FC\u30B8\u3067\u300C\u73FE\u5728\u306E\u300DQR \u30B3\u30FC\u30C9\u3092\u8AAD\u307F\u53D6\u3063\u3066\u304F\u3060\u3055\u3044\u3002\u5909\u308F\u3089\u306A\u3044\u56FA\u5B9A\u30A2\u30C9\u30EC\u30B9\u304C\u5FC5\u8981\u306A\u5834\u5408\u306F\u3001\u4E0B\u306E\u300C\u56FA\u5B9A\u30C9\u30E1\u30A4\u30F3\u300D\u3092\u4F7F\u3063\u3066\u304F\u3060\u3055\u3044\u3002",
+  "wanEphemeralWarn": "\u26A0\uFE0F \u30D1\u30D6\u30EA\u30C3\u30AF\u30EA\u30F3\u30AF\u306F\u4ECA\u56DE\u306E\u6709\u52B9\u5316\u671F\u9593\u4E2D\u306E\u307F\u6709\u52B9\u3067\u3059\uFF1A\u30AA\u30D5\u306B\u3059\u308B\u304B\u518D\u8D77\u52D5\u3059\u308B\u3068\u7121\u52B9\u306B\u306A\u308A\u3001\u4ED6\u4EBA\u304C\u5225\u306E\u30B5\u30A4\u30C8\u306B\u518D\u5229\u7528\u3059\u308B\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002\u30D6\u30C3\u30AF\u30DE\u30FC\u30AF\u305B\u305A\u3001\u6BCE\u56DE\u3053\u306E\u30DA\u30FC\u30B8\u3067\u300C\u73FE\u5728\u306E\u300DQR \u30B3\u30FC\u30C9\u3092\u8AAD\u307F\u53D6\u3063\u3066\u304F\u3060\u3055\u3044\u3002\u5909\u308F\u3089\u306A\u3044\u56FA\u5B9A\u30A2\u30C9\u30EC\u30B9\u304C\u5FC5\u8981\u306A\u5834\u5408\u306F\u300C\u56FA\u5B9A\u30C9\u30E1\u30A4\u30F3\u300D\u307E\u305F\u306F\u300C\u81EA\u5DF1\u30DB\u30B9\u30C8\u300D\u3092\u4F7F\u3063\u3066\u304F\u3060\u3055\u3044\u3002",
   "stopTunnel": "\u30D1\u30D6\u30EA\u30C3\u30AF\u3092\u505C\u6B62",
   "enable": "\u30D1\u30D6\u30EA\u30C3\u30AF\u30A2\u30AF\u30BB\u30B9\u3092\u6709\u52B9\u5316",
   "opening": "\u6709\u52B9\u5316\u4E2D\u2026",
@@ -2372,6 +2435,7 @@ var ja2 = {
   "tunnelMode": "\u30D1\u30D6\u30EA\u30C3\u30AF\u30E2\u30FC\u30C9\uFF1A",
   "modeQuick": "\u30E9\u30F3\u30C0\u30E0\u30C9\u30E1\u30A4\u30F3\uFF08\u30C7\u30D5\u30A9\u30EB\u30C8\uFF09",
   "modeNamed": "\u56FA\u5B9A\u30C9\u30E1\u30A4\u30F3",
+  "modeSelfhost": "\u81EA\u5DF1\u30DB\u30B9\u30C8",
   "namedSummary": "\u56FA\u5B9A\u30C9\u30E1\u30A4\u30F3\uFF1A{host} \xB7 Token {token}",
   "namedTokenSet": "\u8A2D\u5B9A\u6E08\u307F",
   "namedTokenMissing": "\u672A\u8A2D\u5B9A",
@@ -2383,6 +2447,20 @@ var ja2 = {
   "namedNeedCfg": "\u5148\u306B\u56FA\u5B9A\u30C9\u30E1\u30A4\u30F3\u3068 Tunnel Token \u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044",
   "namedRunningHint": "\u56FA\u5B9A\u30C9\u30E1\u30A4\u30F3\uFF08Cloudflare \u306E\u540D\u524D\u4ED8\u304D\u30C8\u30F3\u30CD\u30EB\uFF09\u2014\u2014 \u30A2\u30C9\u30EC\u30B9\u306F\u518D\u8D77\u52D5\u3057\u3066\u3082\u5909\u308F\u308A\u307E\u305B\u3093",
   "namedTakeEffect": "\u56FA\u5B9A\u30C9\u30E1\u30A4\u30F3\u306E\u8A2D\u5B9A\u3092\u4FDD\u5B58\u3057\u307E\u3057\u305F \u2014 \u53CD\u6620\u3059\u308B\u306B\u306F\u30D1\u30D6\u30EA\u30C3\u30AF\u30A2\u30AF\u30BB\u30B9\u3092\u4E00\u5EA6\u30AA\u30D5\u306B\u3057\u3066\u304B\u3089\u518D\u5EA6\u30AA\u30F3\u306B\u3057\u3066\u304F\u3060\u3055\u3044",
+  "modeTakeEffect": "\u30A2\u30C9\u30EC\u30B9\u8A2D\u5B9A\u3092\u5909\u66F4\u3057\u307E\u3057\u305F \u2014 \u53CD\u6620\u3059\u308B\u306B\u306F\u30D1\u30D6\u30EA\u30C3\u30AF\u30A2\u30AF\u30BB\u30B9\u3092\u4E00\u5EA6\u30AA\u30D5\u306B\u3057\u3066\u304B\u3089\u518D\u5EA6\u30AA\u30F3\u306B\u3057\u3066\u304F\u3060\u3055\u3044",
+  "selfhostSummary": "\u81EA\u5DF1\u30DB\u30B9\u30C8\u4E2D\u7D99\uFF1A{url} \xB7 SSH {ssh}",
+  "selfhostEdit": "\u5909\u66F4",
+  "selfhostUrlLabel": "\u516C\u958B HTTPS \u30AA\u30EA\u30B8\u30F3\uFF08\u30D1\u30B9\u306A\u3057\uFF09\uFF1A",
+  "selfhostTargetLabel": "SSH \u30BF\u30FC\u30B2\u30C3\u30C8\uFF08user@host \u307E\u305F\u306F ~/.ssh/config \u306E\u5225\u540D\uFF09\uFF1A",
+  "selfhostSshPortLabel": "SSH \u30DD\u30FC\u30C8",
+  "selfhostRemotePortLabel": "\u30B5\u30FC\u30D0\u30FC\u306E\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF\u30DD\u30FC\u30C8",
+  "selfhostKeyLabel": "SSH \u79D8\u5BC6\u9375\u306E\u30D1\u30B9\uFF08\u4EFB\u610F\u3002\u7A7A\u6B04\u306A\u3089 ssh \u306E\u65E2\u5B9A\uFF0Fagent\uFF09\uFF1A",
+  "selfhostHow": "\u3054\u81EA\u8EAB\u306E\u30B5\u30FC\u30D0\u30FC\u306E nginx \u3067\u3001\u3053\u306E HTTPS \u30C9\u30E1\u30A4\u30F3\u3092 127.0.0.1:<\u30B5\u30FC\u30D0\u30FC\u306E\u30EB\u30FC\u30D7\u30D0\u30C3\u30AF\u30DD\u30FC\u30C8> \u306B\u30EA\u30D0\u30FC\u30B9\u30D7\u30ED\u30AD\u30B7\u3057\u307E\u3059\uFF08Host \u306F\u4FDD\u6301\uFF09\u3002\u3053\u306E PC \u304B\u3089\u9375\u8A8D\u8A3C\u3067 ssh -R \u3092\u5916\u5411\u304D\u306B\u5B9F\u884C\u3059\u308B\u305F\u3081\u3001\u81EA\u5B85\u306E\u30EB\u30FC\u30BF\u30FC\u7B49\u3067 inbound \u30DD\u30FC\u30C8\u3092\u958B\u3051\u308B\u5FC5\u8981\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "selfhostDocs": "\u81EA\u5DF1\u30DB\u30B9\u30C8\u4E2D\u7D99\u306E\u30BB\u30C3\u30C8\u30A2\u30C3\u30D7\u30AC\u30A4\u30C9\u3092\u8AAD\u3080",
+  "selfhostSecurity": "\u56FA\u5B9A\u306E\u516C\u958B\u30AA\u30EA\u30B8\u30F3\u306F\u30B9\u30AD\u30E3\u30F3\u3055\u308C\u3084\u3059\u3044\u305F\u3081\u3001\u5F37\u529B\u306A\u30AB\u30B9\u30BF\u30E0 PIN \u3092\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u30D7\u30E9\u30B0\u30A4\u30F3\u304C\u4FDD\u5B58\u3059\u308B\u306E\u306F\u9375\u306E\u30D1\u30B9\u306E\u307F\u3067\u3001\u79D8\u5BC6\u9375\u306F\u8AAD\u307F\u307E\u305B\u3093\u3002\u521D\u56DE\u63A5\u7D9A\u306F TOFU \u3067\u30DB\u30B9\u30C8\u9375\u3092\u4FE1\u983C\u3057\u3001\u305D\u306E\u5F8C\u306E\u9375\u5909\u66F4\u306F\u62D2\u5426\u3057\u307E\u3059\u3002",
+  "selfhostNeedCfg": "\u5148\u306B\u516C\u958B HTTPS \u30AA\u30EA\u30B8\u30F3\u3068 SSH \u30BF\u30FC\u30B2\u30C3\u30C8\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044",
+  "selfhostRunningHint": "\u81EA\u5DF1\u30DB\u30B9\u30C8\u4E2D\u7D99\uFF08SSH \u30EA\u30D0\u30FC\u30B9\u30C8\u30F3\u30CD\u30EB\uFF09\u2014\u2014 \u56FA\u5B9A URL\u3001Cloudflare \u3092\u7D4C\u7531\u3057\u307E\u305B\u3093",
+  "selfhostConnecting": "\u23F3 SSH \u30EA\u30D0\u30FC\u30B9\u30C8\u30F3\u30CD\u30EB\u3092\u78BA\u7ACB\u4E2D \xB7 {s} \u79D2\u7D4C\u904E",
   "disclaimerTitle": "\u26A0\uFE0F \u30BB\u30AD\u30E5\u30EA\u30C6\u30A3\u514D\u8CAC\u4E8B\u9805",
   "disclaimerBody": "\u30D1\u30D6\u30EA\u30C3\u30AF\u30A2\u30AF\u30BB\u30B9\u3092\u6709\u52B9\u5316\u3059\u308B \uFF1D \u3053\u306E\u30DE\u30B7\u30F3\u306E DSH\uFF08\u30B3\u30FC\u30C9\u3092\u5B9F\u884C\u3067\u304D\u307E\u3059\uFF09\u3092\u30A4\u30F3\u30BF\u30FC\u30CD\u30C3\u30C8\u306B\u516C\u958B\u3059\u308B\u3053\u3068\u3067\u3059\u3002\u30D1\u30D6\u30EA\u30C3\u30AF\u30EA\u30F3\u30AF\u3068 PIN \u3092\u624B\u306B\u5165\u308C\u305F\u4EBA\u306F\u8AB0\u3067\u3082\u3001\u3042\u306A\u305F\u306E\u30B3\u30F3\u30D4\u30E5\u30FC\u30BF\u306B\u30A2\u30AF\u30BB\u30B9\u3057\u3001\u64CD\u4F5C\u3067\u304D\u3066\u3057\u307E\u3044\u307E\u3059\u3002\u6B21\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\uFF1A\u2460 \u5F37\u529B\u306A\u30AB\u30B9\u30BF\u30E0 PIN \u3092\u4F7F\u3046\u304B\u3001\u81EA\u52D5\u751F\u6210\u3055\u308C\u305F PIN \u3092\u5B89\u5168\u306B\u4FDD\u7BA1\u3059\u308B\u3002\u2461 \u4F7F\u3044\u7D42\u308F\u3063\u305F\u3089\u3059\u3050\u306B\u300C\u30D1\u30D6\u30EA\u30C3\u30AF\u3092\u505C\u6B62\u300D\u3059\u308B\u3002\u2462 \u4F1A\u793E\uFF0F\u6A5F\u5BC6\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u3067\u306F\u4E8B\u524D\u306B\u30B3\u30F3\u30D7\u30E9\u30A4\u30A2\u30F3\u30B9\u3092\u78BA\u8A8D\u3059\u308B\u3002",
   "disclaimerAgree": "\u5185\u5BB9\u3092\u7406\u89E3\u3057\u3001\u6709\u52B9\u5316\u306B\u540C\u610F\u3057\u307E\u3059",
@@ -2398,6 +2476,8 @@ var ja2 = {
 // client/index.jsx
 var name = "dsh-pocket";
 var inject = ["slots", "connection", "layout", "locale", "sessionLogDownload"];
+var SELFHOST_DOC_URL = "https://github.com/1xplore/dsh-pocket/blob/main/docs/SELF-HOSTED.md";
+var DISABLE_UPSTREAM_UPDATE = true;
 function fmt(t, key, vars) {
   let s = t(key);
   if (vars) {
@@ -2434,7 +2514,9 @@ var styles = {
   // 次级按钮：官方 outline/ghost 胶囊形
   btn: { font: "inherit", cursor: "pointer", border: "1px solid var(--dsw-alias-button-ghost-active-border, var(--dsw-alias-border-l2,#d1d5db))", background: "var(--dsw-alias-bg-layer-1,#fff)", color: "var(--dsw-alias-label-primary,inherit)", height: 36, padding: "0 16px", borderRadius: 999, fontSize: 13, display: "inline-flex", alignItems: "center", justifyContent: "center" },
   qr: { width: 220, height: 220, borderRadius: 10, border: "1px solid var(--dsw-alias-border-l2,#e5e7eb)", margin: "8px 0" },
-  warn: { color: "var(--dsw-alias-state-warn-primary,#b45309)", fontSize: 12, lineHeight: 1.5 }
+  warn: { color: "var(--dsw-alias-state-warn-primary,#b45309)", fontSize: 12, lineHeight: 1.5 },
+  fieldLabel: { display: "block", fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", lineHeight: 1.5 },
+  fieldInput: { display: "block", boxSizing: "border-box", width: "100%", marginTop: 4, padding: "5px 8px", borderRadius: 6, border: "1px solid var(--dsw-alias-border-l2,#d1d5db)", outline: "none", background: "var(--dsw-alias-bg-layer-1,#fff)", color: "var(--dsw-alias-label-primary,inherit)", font: "inherit", fontSize: 13 }
 };
 function applyMobileRightbarSetting(enabled) {
   const on = enabled !== false;
@@ -2495,7 +2577,7 @@ function PocketSettingsTab({ rpcCall, t }) {
     }
   }, []);
   (0, import_react2.useEffect)(() => {
-    if (isDesktop) return;
+    if (isDesktop || DISABLE_UPSTREAM_UPDATE) return;
     let alive = true;
     const check = async () => {
       try {
@@ -2558,6 +2640,10 @@ function PocketSettingsTab({ rpcCall, t }) {
       setTunnelState({ phase: "error", detail: t("namedNeedCfg"), startedAt: null });
       return;
     }
+    if (cfg?.mode === "selfhost" && (!cfg.selfhost?.publicUrl || !cfg.selfhost?.sshTarget)) {
+      setTunnelState({ phase: "error", detail: t("selfhostNeedCfg"), startedAt: null });
+      return;
+    }
     setBusy(true);
     setError(null);
     setTunnelState({ phase: "starting", detail: "\u6B63\u5728\u5F00\u542F\u2026", startedAt: Date.now() });
@@ -2585,12 +2671,25 @@ function PocketSettingsTab({ rpcCall, t }) {
     }
   };
   const [tunnelCfg, setTunnelCfg] = (0, import_react2.useState)(null);
+  const [selfhostCfg, setSelfhostCfg] = (0, import_react2.useState)(null);
   const switchToQuick = async () => {
+    setTunnelCfg(null);
+    setSelfhostCfg(null);
+    if ((status?.tunnelConfig?.mode ?? "quick") === "quick") return;
     try {
       setStatus(await call(POCKET_ENDPOINTS.tunnelSetConfig, { mode: "quick" }));
     } catch (err) {
       setError(err.message);
     }
+  };
+  const toggleNamedForm = () => {
+    if (tunnelCfg) {
+      setTunnelCfg(null);
+      return;
+    }
+    setSelfhostCfg(null);
+    const view = status?.tunnelConfig ?? DEFAULT_TUNNEL_CONFIG;
+    setTunnelCfg({ hostname: view.hostname ?? "", token: "", err: null });
   };
   const saveNamedTunnel = async () => {
     try {
@@ -2601,8 +2700,44 @@ function PocketSettingsTab({ rpcCall, t }) {
         // 留空不覆盖已存 Token
       }));
       setTunnelCfg(null);
+      setSelfhostCfg(null);
     } catch (err) {
       setTunnelCfg((c) => ({ ...c, err: err.message }));
+    }
+  };
+  const selfhostDraft = (view) => {
+    const sh = view?.selfhost ?? DEFAULT_TUNNEL_CONFIG.selfhost;
+    return {
+      publicUrl: sh.publicUrl ?? "",
+      sshTarget: sh.sshTarget ?? "",
+      sshPort: String(sh.sshPort ?? 22),
+      identityFile: sh.identityFile ?? "",
+      remotePort: String(sh.remotePort ?? 18081),
+      err: null
+    };
+  };
+  const toggleSelfhostForm = () => {
+    if (selfhostCfg) {
+      setSelfhostCfg(null);
+      return;
+    }
+    setTunnelCfg(null);
+    setSelfhostCfg(selfhostDraft(status?.tunnelConfig ?? DEFAULT_TUNNEL_CONFIG));
+  };
+  const saveSelfhostTunnel = async () => {
+    try {
+      setStatus(await call(POCKET_ENDPOINTS.tunnelSetConfig, {
+        mode: "selfhost",
+        publicUrl: selfhostCfg?.publicUrl ?? "",
+        sshTarget: selfhostCfg?.sshTarget ?? "",
+        sshPort: selfhostCfg?.sshPort ?? "22",
+        identityFile: selfhostCfg?.identityFile ?? "",
+        remotePort: selfhostCfg?.remotePort ?? "18081"
+      }));
+      setSelfhostCfg(null);
+      setTunnelCfg(null);
+    } catch (err) {
+      setSelfhostCfg((c) => ({ ...c, err: err.message }));
     }
   };
   const [resetOpen, setResetOpen] = (0, import_react2.useState)(false);
@@ -2615,6 +2750,7 @@ function PocketSettingsTab({ rpcCall, t }) {
       setStatus(next);
       applyMobileRightbarSetting(next.mobileRightbarEnabled);
       setTunnelCfg(null);
+      setSelfhostCfg(null);
       setCustomPin(null);
       setAdvOpen(false);
       showToast(t("resetDone"));
@@ -2714,9 +2850,16 @@ function PocketSettingsTab({ rpcCall, t }) {
   const tunnelRestarting = tunnelPhase === "restarting";
   const tunnelStateDetail = tunnelState?.detail ?? "";
   const tunnelStateStarted = tunnelState?.startedAt ?? null;
-  const tunnelModeView = status?.tunnelConfig ?? { mode: "quick", hostname: "", tokenSet: false };
+  const tunnelModeView = status?.tunnelConfig ?? DEFAULT_TUNNEL_CONFIG;
+  const selfhostView = tunnelModeView.selfhost ?? DEFAULT_TUNNEL_CONFIG.selfhost;
   const namedMode = tunnelModeView.mode === "named";
-  const namedActive = namedMode || tunnelCfg !== null;
+  const selfhostMode = tunnelModeView.mode === "selfhost";
+  const editingMode = tunnelCfg ? "named" : selfhostCfg ? "selfhost" : tunnelModeView.mode;
+  const namedActive = editingMode === "named";
+  const selfhostActive = editingMode === "selfhost";
+  const runState = tunnelRunState(status);
+  const tunnelRunningMode = runState.runningMode;
+  const modeTakeEffect = runState.takeEffect;
   const errText = (msg) => {
     const s = String(msg ?? "");
     const i = s.indexOf(" | ");
@@ -2905,7 +3048,7 @@ function PocketSettingsTab({ rpcCall, t }) {
       ) : tunnelStarting ? (0, import_react2.createElement)(
         "div",
         { style: { marginTop: 8, fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)" } },
-        tunnelPhase === "downloading" ? fmt(t, "downloading", { s: elapsed(tunnelStateStarted) }) : fmt(t, "connecting", { s: elapsed(tunnelStateStarted), suffix: elapsed(tunnelStateStarted) > 30 ? t("slowHint") : "" })
+        tunnelPhase === "downloading" ? fmt(t, "downloading", { s: elapsed(tunnelStateStarted) }) : tunnelModeView.mode === "selfhost" ? fmt(t, "selfhostConnecting", { s: elapsed(tunnelStateStarted) }) : fmt(t, "connecting", { s: elapsed(tunnelStateStarted), suffix: elapsed(tunnelStateStarted) > 30 ? t("slowHint") : "" })
       ) : tunnelPhase === "error" ? (0, import_react2.createElement)(
         "div",
         { style: { marginTop: 8, fontSize: 12, color: "var(--dsw-alias-state-error-primary,#dc2626)" } },
@@ -2914,29 +3057,35 @@ function PocketSettingsTab({ rpcCall, t }) {
       status ? (0, import_react2.createElement)(
         "div",
         null,
-        tunnelUrl ? qrArea(status.tunnelQr, tunnelUrl, namedMode ? t("namedRunningHint") : t("wanHint"), t("qrFailed")) : null,
+        tunnelUrl ? qrArea(
+          status.tunnelQr,
+          tunnelUrl,
+          tunnelRunningMode === "named" ? t("namedRunningHint") : tunnelRunningMode === "selfhost" ? t("selfhostRunningHint") : t("wanHint"),
+          t("qrFailed")
+        ) : null,
         // 防钓鱼 / 别收藏（issue #82）：公网链接仅本次有效、勿收藏提示
-        tunnelUrl ? (0, import_react2.createElement)("div", { style: { marginTop: 8, fontSize: 12, lineHeight: 1.5, borderLeft: "4px solid var(--dsw-alias-state-warn-primary,#b45309)", background: "var(--dsw-alias-bg-layer-2,#f3f4f6)", borderRadius: 8, padding: "8px 10px" } }, t("wanEphemeralWarn")) : null,
-        // 地址模式行（随机/固定；固定域名选中或编辑时高亮）
+        tunnelUrl && tunnelRunningMode === "quick" ? (0, import_react2.createElement)("div", { style: { marginTop: 8, fontSize: 12, lineHeight: 1.5, borderLeft: "4px solid var(--dsw-alias-state-warn-primary,#b45309)", background: "var(--dsw-alias-bg-layer-2,#f3f4f6)", borderRadius: 8, padding: "8px 10px" } }, t("wanEphemeralWarn")) : null,
+        // 地址模式行（随机 / Cloudflare 固定域名 / 自建中转；编辑中的模式高亮）
         row(
           t("modeLabel"),
           (0, import_react2.createElement)(
             "span",
             { style: { display: "inline-flex", gap: 6 } },
-            (0, import_react2.createElement)("button", { style: modeBtnStyle(!namedActive), onClick: namedMode ? switchToQuick : tunnelCfg ? () => setTunnelCfg(null) : void 0 }, t("modeQuick")),
-            (0, import_react2.createElement)("button", { style: modeBtnStyle(namedActive), onClick: () => setTunnelCfg(tunnelCfg ? null : { hostname: tunnelModeView.hostname ?? "", token: "", err: null }) }, t("modeNamed"))
+            (0, import_react2.createElement)("button", { style: modeBtnStyle(editingMode === "quick"), onClick: switchToQuick }, t("modeQuick")),
+            (0, import_react2.createElement)("button", { style: modeBtnStyle(namedActive), onClick: toggleNamedForm }, t("modeNamed")),
+            (0, import_react2.createElement)("button", { style: modeBtnStyle(selfhostActive), onClick: toggleSelfhostForm }, t("modeSelfhost"))
           ),
           (0, import_react2.createElement)(
             "div",
             { style: { marginTop: 6 } },
-            // 刚保存固定域名但当前连接仍是随机域名：需关闭后重新开启才生效
-            namedMode && /trycloudflare\.com/i.test(tunnelUrl ?? "") ? (0, import_react2.createElement)("div", { style: { ...styles.warn } }, t("namedTakeEffect")) : null,
+            // 运行中切换地址模式：旧连接仍有效，新配置要关闭后重新开启才生效
+            modeTakeEffect ? (0, import_react2.createElement)("div", { style: { ...styles.warn } }, t("modeTakeEffect")) : null,
             // 固定域名：已保存摘要 + 修改入口（非编辑态）
             namedMode && !tunnelCfg ? (0, import_react2.createElement)(
               "div",
               { style: { ...styles.muted } },
               fmt(t, "namedSummary", { host: tunnelModeView.hostname || "\u2014", token: tunnelModeView.tokenSet ? t("namedTokenSet") : t("namedTokenMissing") }),
-              (0, import_react2.createElement)("button", { style: { ...styles.btn, height: 26, padding: "0 10px", fontSize: 12, marginLeft: 8 }, onClick: () => setTunnelCfg({ hostname: tunnelModeView.hostname ?? "", token: "", err: null }) }, t("namedEdit")),
+              (0, import_react2.createElement)("button", { style: { ...styles.btn, height: 26, padding: "0 10px", fontSize: 12, marginLeft: 8 }, onClick: toggleNamedForm }, t("namedEdit")),
               (0, import_react2.createElement)("div", { style: { ...styles.muted, marginTop: 4 } }, t("namedHow")),
               !tunnelModeView.tokenSet || !tunnelModeView.hostname ? (0, import_react2.createElement)("div", { style: { marginTop: 2, color: "var(--dsw-alias-state-error-primary,#dc2626)" } }, t("namedNeedCfg")) : null
             ) : null,
@@ -2984,6 +3133,111 @@ function PocketSettingsTab({ rpcCall, t }) {
               (0, import_react2.createElement)("div", { style: { ...styles.muted, marginTop: 6 } }, t("namedHow")),
               (0, import_react2.createElement)("div", { style: { marginTop: 2, fontSize: 11, color: "var(--dsw-alias-state-warn-primary,#b45309)", lineHeight: 1.5 } }, t("namedSecurity")),
               tunnelCfg.err ? (0, import_react2.createElement)("div", { style: { color: "var(--dsw-alias-state-error-primary,#dc2626)", marginTop: 4 } }, errText(tunnelCfg.err)) : null
+            ) : null,
+            // 自建中转：已保存摘要 + 修改入口（非编辑态）
+            selfhostMode && !selfhostCfg ? (0, import_react2.createElement)(
+              "div",
+              { style: { ...styles.muted } },
+              fmt(t, "selfhostSummary", { url: selfhostView.publicUrl || "\u2014", ssh: `${selfhostView.sshTarget || "\u2014"}:${selfhostView.sshPort}` }),
+              (0, import_react2.createElement)("button", { style: { ...styles.btn, height: 26, padding: "0 10px", fontSize: 12, marginLeft: 8 }, onClick: toggleSelfhostForm }, t("selfhostEdit")),
+              (0, import_react2.createElement)("div", { style: { ...styles.muted, marginTop: 4 } }, t("selfhostHow")),
+              (0, import_react2.createElement)("a", { href: SELFHOST_DOC_URL, target: "_blank", rel: "noreferrer", style: { color: "var(--dsw-alias-brand-primary,#4f6ef7)", textDecoration: "underline" } }, t("selfhostDocs")),
+              !selfhostView.publicUrl || !selfhostView.sshTarget ? (0, import_react2.createElement)("div", { style: { marginTop: 2, color: "var(--dsw-alias-state-error-primary,#dc2626)" } }, t("selfhostNeedCfg")) : null
+            ) : null,
+            // 自建中转编辑表单：公网入口 + SSH 连接参数。私钥不落盘，只保存路径。
+            selfhostCfg ? (0, import_react2.createElement)(
+              "div",
+              { style: { marginTop: 6, fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", lineHeight: 1.6 } },
+              (0, import_react2.createElement)(
+                "label",
+                { style: styles.fieldLabel },
+                t("selfhostUrlLabel"),
+                (0, import_react2.createElement)("input", {
+                  style: styles.fieldInput,
+                  type: "url",
+                  inputMode: "url",
+                  placeholder: "https://pocket.example.com",
+                  value: selfhostCfg.publicUrl ?? "",
+                  autoFocus: true,
+                  onChange: (e) => setSelfhostCfg((c) => ({ ...c, publicUrl: e.target.value.trim(), err: null })),
+                  onKeyDown: (e) => {
+                    if (e.key === "Enter") saveSelfhostTunnel();
+                    if (e.key === "Escape") setSelfhostCfg(null);
+                  }
+                })
+              ),
+              (0, import_react2.createElement)(
+                "label",
+                { style: { ...styles.fieldLabel, marginTop: 8 } },
+                t("selfhostTargetLabel"),
+                (0, import_react2.createElement)("input", {
+                  style: styles.fieldInput,
+                  type: "text",
+                  placeholder: "admin@your-server.com",
+                  value: selfhostCfg.sshTarget ?? "",
+                  onChange: (e) => setSelfhostCfg((c) => ({ ...c, sshTarget: e.target.value.trim(), err: null })),
+                  onKeyDown: (e) => {
+                    if (e.key === "Enter") saveSelfhostTunnel();
+                    if (e.key === "Escape") setSelfhostCfg(null);
+                  }
+                })
+              ),
+              (0, import_react2.createElement)(
+                "div",
+                { style: { display: "flex", gap: 12, marginTop: 8 } },
+                (0, import_react2.createElement)(
+                  "label",
+                  { style: { ...styles.fieldLabel, flex: "0 0 96px" } },
+                  t("selfhostSshPortLabel"),
+                  (0, import_react2.createElement)("input", {
+                    style: styles.fieldInput,
+                    type: "number",
+                    min: 1,
+                    max: 65535,
+                    value: selfhostCfg.sshPort ?? "",
+                    onChange: (e) => setSelfhostCfg((c) => ({ ...c, sshPort: e.target.value, err: null }))
+                  })
+                ),
+                (0, import_react2.createElement)(
+                  "label",
+                  { style: { ...styles.fieldLabel, flex: 1, minWidth: 0 } },
+                  t("selfhostRemotePortLabel"),
+                  (0, import_react2.createElement)("input", {
+                    style: styles.fieldInput,
+                    type: "number",
+                    min: 1,
+                    max: 65535,
+                    value: selfhostCfg.remotePort ?? "",
+                    onChange: (e) => setSelfhostCfg((c) => ({ ...c, remotePort: e.target.value, err: null }))
+                  })
+                )
+              ),
+              (0, import_react2.createElement)(
+                "label",
+                { style: { ...styles.fieldLabel, marginTop: 8 } },
+                t("selfhostKeyLabel"),
+                (0, import_react2.createElement)("input", {
+                  style: { ...styles.fieldInput, fontFamily: "ui-monospace,Menlo,monospace" },
+                  type: "text",
+                  placeholder: "~/.ssh/id_ed25519",
+                  value: selfhostCfg.identityFile ?? "",
+                  onChange: (e) => setSelfhostCfg((c) => ({ ...c, identityFile: e.target.value.trim(), err: null })),
+                  onKeyDown: (e) => {
+                    if (e.key === "Enter") saveSelfhostTunnel();
+                    if (e.key === "Escape") setSelfhostCfg(null);
+                  }
+                })
+              ),
+              (0, import_react2.createElement)(
+                "div",
+                { style: { marginTop: 10, display: "flex", gap: 8 } },
+                (0, import_react2.createElement)("button", { style: { ...styles.btn, height: 26, padding: "0 10px", fontSize: 12 }, onClick: saveSelfhostTunnel }, t("save")),
+                (0, import_react2.createElement)("button", { style: { ...styles.btn, height: 26, padding: "0 10px", fontSize: 12 }, onClick: () => setSelfhostCfg(null) }, t("cancel"))
+              ),
+              (0, import_react2.createElement)("div", { style: { ...styles.muted, marginTop: 8 } }, t("selfhostHow")),
+              (0, import_react2.createElement)("div", { style: { ...styles.muted, marginTop: 4 } }, (0, import_react2.createElement)("a", { href: SELFHOST_DOC_URL, target: "_blank", rel: "noreferrer", style: { color: "var(--dsw-alias-brand-primary,#4f6ef7)", textDecoration: "underline" } }, t("selfhostDocs"))),
+              (0, import_react2.createElement)("div", { style: { marginTop: 4, fontSize: 11, color: "var(--dsw-alias-state-warn-primary,#b45309)", lineHeight: 1.5 } }, t("selfhostSecurity")),
+              selfhostCfg.err ? (0, import_react2.createElement)("div", { style: { color: "var(--dsw-alias-state-error-primary,#dc2626)", marginTop: 4 } }, errText(selfhostCfg.err)) : null
             ) : null
           )
         ),
@@ -3001,7 +3255,8 @@ function PocketSettingsTab({ rpcCall, t }) {
             { style: { marginTop: 6 } },
             customPin?.which === "public" ? customPinRow("public") : null,
             status?.publicPinCustom ? (0, import_react2.createElement)("div", { style: { ...styles.warn } }, t("pinCustomHint")) : null,
-            namedMode ? (0, import_react2.createElement)("div", { style: { ...styles.warn } }, t("namedSecurity")) : null
+            tunnelRunningMode === "named" ? (0, import_react2.createElement)("div", { style: { ...styles.warn } }, t("namedSecurity")) : null,
+            tunnelRunningMode === "selfhost" ? (0, import_react2.createElement)("div", { style: { ...styles.warn } }, t("selfhostSecurity")) : null
           )
         ) : null
       ) : null
@@ -3100,7 +3355,7 @@ function PocketSettingsTab({ rpcCall, t }) {
       { style: { ...styles.block, textAlign: "center" } },
       (0, import_react2.createElement)(
         "a",
-        { href: "https://github.com/shaobeichen/dsh-pocket/issues", target: "_blank", rel: "noreferrer", style: { fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", textDecoration: "none" } },
+        { href: "https://github.com/1xplore/dsh-pocket/issues", target: "_blank", rel: "noreferrer", style: { fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", textDecoration: "none" } },
         t("feedback")
       )
     )
