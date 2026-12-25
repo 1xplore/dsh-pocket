@@ -71,12 +71,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/1xplore/dsh-pocket-self-hosted.git"
+    "url": "git+https://github.com/1xplore/dsh-pocket.git"
   },
   "bugs": {
-    "url": "https://github.com/1xplore/dsh-pocket-self-hosted/issues"
+    "url": "https://github.com/1xplore/dsh-pocket/issues"
   },
-  "homepage": "https://github.com/1xplore/dsh-pocket-self-hosted",
+  "homepage": "https://github.com/1xplore/dsh-pocket",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"

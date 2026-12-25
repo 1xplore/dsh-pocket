@@ -2476,7 +2476,7 @@ var ja2 = {
 // client/index.jsx
 var name = "dsh-pocket";
 var inject = ["slots", "connection", "layout", "locale", "sessionLogDownload"];
-var SELFHOST_DOC_URL = "https://github.com/1xplore/dsh-pocket-self-hosted/blob/main/docs/SELF-HOSTED.md";
+var SELFHOST_DOC_URL = "https://github.com/1xplore/dsh-pocket/blob/main/docs/SELF-HOSTED.md";
 var DISABLE_UPSTREAM_UPDATE = true;
 function fmt(t, key, vars) {
   let s = t(key);
@@ -3355,7 +3355,7 @@ function PocketSettingsTab({ rpcCall, t }) {
       { style: { ...styles.block, textAlign: "center" } },
       (0, import_react2.createElement)(
         "a",
-        { href: "https://github.com/1xplore/dsh-pocket-self-hosted/issues", target: "_blank", rel: "noreferrer", style: { fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", textDecoration: "none" } },
+        { href: "https://github.com/1xplore/dsh-pocket/issues", target: "_blank", rel: "noreferrer", style: { fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", textDecoration: "none" } },
         t("feedback")
       )
     )

@@ -4,7 +4,7 @@ This fork adds a self-hosted HTTPS/SSH relay mode. **DSH can execute code on you
 
 ## Reporting a vulnerability
 
-Please report security problems privately using GitHub's **Security → Report a vulnerability / Security advisories** for [1xplore/dsh-pocket-self-hosted](https://github.com/1xplore/dsh-pocket-self-hosted/security/advisories/new), rather than opening a public issue with exploit details or secrets.
+Please report security problems privately using GitHub's **Security → Report a vulnerability / Security advisories** for [1xplore/dsh-pocket](https://github.com/1xplore/dsh-pocket/security/advisories/new), rather than opening a public issue with exploit details or secrets.
 
 Include affected version/branch, impact, minimal reproduction and suggested mitigation. Do not include live PINs, cookies, private keys, complete server configs or other credentials. Upstream-only issues should be reported to [shaobeichen/dsh-pocket](https://github.com/shaobeichen/dsh-pocket/security) following its policy.
 

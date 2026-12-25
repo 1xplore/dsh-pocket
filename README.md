@@ -5,7 +5,7 @@
 <h1 align="center">DSH Pocket</h1>
 
 > [!IMPORTANT]
-> **这是 [1xplore/dsh-pocket-self-hosted](https://github.com/1xplore/dsh-pocket-self-hosted) 维护的 GPL-2.0 衍生版本（fork），上游是 [shaobeichen/dsh-pocket](https://github.com/shaobeichen/dsh-pocket)。**
+> **这是 [1xplore/dsh-pocket](https://github.com/1xplore/dsh-pocket) 维护的 GPL-2.0 衍生版本（fork），上游是 [shaobeichen/dsh-pocket](https://github.com/shaobeichen/dsh-pocket)。**
 > 本 fork 在兼容上游局域网 / Cloudflare 快速与命名隧道的前提下，新增了 **「自建中转」** 模式：用你自己的 HTTPS 域名 + nginx + SSH 反向隧道替代 Cloudflare。npm 上的 `dsh-pocket` 仍是上游版本，不包含本功能；请从本仓库安装。完整部署与安全说明见 [docs/SELF-HOSTED.md](docs/SELF-HOSTED.md)。原项目的版权、设计、贡献者和赞助归原作者所有。
 
 <p align="center"><a href="README.en.md">English</a> | <a href="README.md">中文</a> | <a href="README.ja.md">日本語</a></p>
@@ -141,7 +141,7 @@ npx @deepseek-ai/dsh web
 从本仓库安装（把 `web` 换成 `desktop` 可装到 DSH Desktop profile）：
 
 ```sh
-dsh plugin --profile web add github:1xplore/dsh-pocket-self-hosted -w
+dsh plugin --profile web add github:1xplore/dsh-pocket -w
 ```
 
 设置 → 手机访问 → 公网访问 → 地址模式选「**自建中转**」，填写 HTTPS 入口、SSH 目标、服务器回环端口和私钥路径后保存并开启。服务器 DNS、TLS 证书、nginx 示例、Windows/macOS 说明和安全注意事项请按 [自建中转部署指南](docs/SELF-HOSTED.md) 配置。
@@ -150,7 +150,7 @@ dsh plugin --profile web add github:1xplore/dsh-pocket-self-hosted -w
 
 > 若你此前已手动运行 `ssh -R` / LaunchAgent / systemd 隧道，启用插件前请先停掉旧隧道（同一服务器回环端口会被占用）。
 
-> 本 fork 已停用指向 npm 上游包的一键更新检查，避免把自建中转版覆盖成不含该功能的上游版本。更新请在仓库目录执行 `dsh plugin --profile <web|desktop> add github:1xplore/dsh-pocket-self-hosted -w` 后重启 DSH。
+> 本 fork 已停用指向 npm 上游包的一键更新检查，避免把自建中转版覆盖成不含该功能的上游版本。更新请在仓库目录执行 `dsh plugin --profile <web|desktop> add github:1xplore/dsh-pocket -w` 后重启 DSH。
 
 ## ⚠️ 安全（必读）
 

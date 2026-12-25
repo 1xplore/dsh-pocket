@@ -14,5 +14,5 @@ The upstream README sponsor section and npm badges are inherited for attribution
 The inherited one-click updater targets the upstream npm package and could replace this fork's self-hosted mode. The fork therefore disables the upstream update check in the settings UI. Update from this repository and restart DSH:
 
 ```sh
-dsh plugin --profile <web|desktop> add github:1xplore/dsh-pocket-self-hosted -w
+dsh plugin --profile <web|desktop> add github:1xplore/dsh-pocket -w
 ```
