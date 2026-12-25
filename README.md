@@ -4,6 +4,10 @@
 
 <h1 align="center">DSH Pocket</h1>
 
+> [!IMPORTANT]
+> **这是 [1xplore/dsh-pocket](https://github.com/1xplore/dsh-pocket) 维护的 GPL-2.0 衍生版本（fork），上游是 [shaobeichen/dsh-pocket](https://github.com/shaobeichen/dsh-pocket)。**
+> 本 fork 在兼容上游局域网 / Cloudflare 快速与命名隧道的前提下，新增了 **「自建中转」** 模式：用你自己的 HTTPS 域名 + nginx + SSH 反向隧道替代 Cloudflare。npm 上的 `dsh-pocket` 仍是上游版本，不包含本功能；请从本仓库安装。完整部署与安全说明见 [docs/SELF-HOSTED.md](docs/SELF-HOSTED.md)。原项目的版权、设计、贡献者和赞助归原作者所有。
+
 <p align="center"><a href="README.en.md">English</a> | <a href="README.md">中文</a> | <a href="README.ja.md">日本語</a></p>
 
 <p align="center"><a href="https://trendshift.io/repositories/166736?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-166736" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/166736/daily?language=JavaScript" alt="shaobeichen%2Fdsh-pocket | Trendshift" width="250" height="55"/></a></p>
@@ -65,6 +69,7 @@ DSH Pocket 就是干这个的：**装上它，手机扫个码，就能实时看�
 | 🚪 局域网开关           | 设置页可**一键关闭/开启局域网访问**（切换时弹窗提醒）：关闭后局域网二维码/链接立即失效，仅公网可用                                                                                 |
 | 🌐 公网扫码（人在外面） | 点「开启公网访问」→ cloudflared 隧道 → 出公网二维码，4G/任何网络都能访问                                                                                                           |
 | 🏷️ 公网固定域名         | 可选「**命名隧道**」模式：填 Cloudflare Tunnel Token + 自己的域名，公网地址**固定不变**（重启不再变；见下方说明）                                                                  |
+| 🛰️ 自建中转（本 fork） | **不经过 Cloudflare**：用自己的 HTTPS 域名 + nginx + 本机出站的 OpenSSH `ssh -R` 反向隧道；设置页可配置、启停、显示固定二维码与 PIN，SSH 退出自动重连。见 [docs/SELF-HOSTED.md](docs/SELF-HOSTED.md) |
 | 🔐 访问密码             | 公网链接默认使用 **8 位随机密码**（每次开启公网自动换新；**可自定义固定密码**——自定义后不再换新）；局域网有独立的默认 **8 位随机密码**（默认开启，设置页可**一键关闭**——关闭后局域网扫码直连） |
 | 🔑 自定义密码           | 公网/局域网密码都可在设置页**设成自己固定的 8–64 位密码（英文字母大小写或数字）**（自定义后公网不再自动换新）                                                                         |
 | 🧘 会话保持             | 手机输一次密码后**长期免输**（登录状态绑定电脑上的 dsh web 进程：只要它不重启，手机不用再输；**dsh web 重启/更新后需重新输入一次**）                                               |
@@ -129,6 +134,24 @@ npx @deepseek-ai/dsh web
 
 注意：命名隧道模式下公网密码**不自动轮换**（地址固定，重启后密码不变），建议配合「自定义密码」主动管理；Tunnel Token 只存本机（`$DSH_HOME/dsh-pocket/settings.json`，仅本机可读），设置页不回显。
 
+### 自建中转（本 fork 新增，不经过 Cloudflare）
+
+本 fork 支持第三种公网模式：手机访问你自己的域名，由你的服务器 nginx 终止 HTTPS，再通过本机主动建立的 SSH 反向隧道回到本机 dsh-pocket 代理。适合希望摆脱 Cloudflare 跨境稳定性、又已有国内或自有服务器的用户。家庭宽带/电脑无需公网 IP，也不需要在家用路由器开放入站端口。
+
+从本仓库安装（把 `web` 换成 `desktop` 可装到 DSH Desktop profile）：
+
+```sh
+dsh plugin --profile web add github:1xplore/dsh-pocket -w
+```
+
+设置 → 手机访问 → 公网访问 → 地址模式选「**自建中转**」，填写 HTTPS 入口、SSH 目标、服务器回环端口和私钥路径后保存并开启。服务器 DNS、TLS 证书、nginx 示例、Windows/macOS 说明和安全注意事项请按 [自建中转部署指南](docs/SELF-HOSTED.md) 配置。
+
+![自建中转设置页预览（示例数据）](docs/selfhost-settings.png)
+
+> 若你此前已手动运行 `ssh -R` / LaunchAgent / systemd 隧道，启用插件前请先停掉旧隧道（同一服务器回环端口会被占用）。
+
+> 本 fork 已停用指向 npm 上游包的一键更新检查，避免把自建中转版覆盖成不含该功能的上游版本。更新请在仓库目录执行 `dsh plugin --profile <web|desktop> add github:1xplore/dsh-pocket -w` 后重启 DSH。
+
 ## ⚠️ 安全（必读）
 
 - **DSH 能执行你电脑上的代码**。**局域网**二维码/URL 配上独立 **8 位密码**才是钥匙（密码**默认开启**，可关——关闭后局域网扫码直连，仅同一网络设备可访问），**请勿把局域网二维码、URL 或密码发给别人**
@@ -138,6 +161,7 @@ npx @deepseek-ai/dsh web
 - **登录限速**（防暴力破解）：同一 IP 连续输错 **5 次**锁定 **60 秒**；全局失败超阈值时短暂全锁（防换 IP 分布式扫描）；输对密码后计数清零
 - 公网 URL 由 cloudflared 随机分配，**每次重启会变化**（旧链接自动失效，相当于天然轮换）；**命名隧道固定域名**模式下地址不变、密码不自动轮换，请配合自定义密码管理
 - **公网判定是 fail closed**（issue #66）：除本机（loopback）和局域网私网地址外，**一切陌生域名（包括你自建隧道/反向代理指向本机端口的固定域名）一律按公网处理、强制公网密码**——不存在「换域名绕过密码」的口子
+- **自建中转的入口由你负责**：必须使用 HTTPS；nginx 必须把 `Host` **固定写死为公网域名**（不要用客户端可控的 `$host`，更不能写 `127.0.0.1`/`localhost`）、拒绝其它 Host，并把 `CF-Connecting-IP` 覆盖为真实来源地址（示例见 [docs/SELF-HOSTED.md](docs/SELF-HOSTED.md)）。固定公网域名更易被扫描，请设置自定义强 PIN，并按需在边缘增加限速/访问控制。
 - 局域网模式不暴露公网，只有同一网络内的设备能访问
 - 适合个人自用；公网密码存本机 `$DSH_HOME/dsh-pocket/token`（默认每次开启公网自动换新，**自定义后不换**），局域网密码存 `$DSH_HOME/dsh-pocket/token-lan`（设置页手动刷新），开关/自定义标记存 `$DSH_HOME/dsh-pocket/settings.json`
 - **CLI 模式（命令行直跑 `dsh-pocket`）也有密码**（issue #90 修复前这条路是无认证的）：默认随机生成 8 位密码，打印在终端、并已内嵌进二维码（**扫码体验不变**），手动敲地址时需要填写，本机访问免密。`--pin <值>` 或 `DSH_POCKET_PIN=<值>` 自定义（至少 6 位）；`--no-auth` 可关闭，**不推荐**——那等于把能执行代码的 DSH 裸暴露给任何能连上该端口的人
@@ -225,6 +249,7 @@ npx @deepseek-ai/dsh web
 | `lib/service.mjs`    | 服务：代理生命周期（端口自适应）、公网隧道（自动恢复 + 就绪度自愈）、状态快照（含二维码/健康度）                                                                                   |
 | `lib/proxy.mjs`      | 改头反向代理：Host/Origin → loopback，HTTP + WebSocket 透传 + polyfill 注入 + gzip/brotli 压缩 + 按 Host 区分的访问令牌认证（公网必验；局域网按开关）+ 局域网关闭时拦截局域网 Host |
 | `lib/tunnel.mjs`     | cloudflared：多镜像源下载（清华优先）/自适应多线程/启动/解析公网 URL（HTTP/2）/metrics 就绪探活                                                                                   |
+| `lib/selfhost.mjs`   | 自建中转：配置校验 + OpenSSH `ssh -R` 参数构建 + 子进程启动/就绪识别/退出通知（fork 新增）                                                                                        |
 | `lib/web-rpc.js`     | loopback RPC：`status` / `tunnel.start` / `tunnel.stop` / `lan.setEnabled` / `version` / `update` / `restart`                                                                      |
 | `client/`            | 设置页「手机访问」+ 移动端适配（dsh-web-mobile 移植）                                                                                                                              |
 | `bin/dsh-pocket.mjs` | CLI：局域网/公网模式，打印 URL + 二维码                                                                                                                                            |
@@ -234,7 +259,7 @@ npx @deepseek-ai/dsh web
 ```sh
 npm install
 node client/build.mjs   # 改 client/ 后重新打包
-npm test                # 代理 / 认证 / 压缩 / 隧道 / 服务 / RPC / 设置（109 测试）
+npm test                # 代理 / 认证 / 压缩 / Cloudflare + 自建中转 / 服务 / RPC / 设置
 ```
 
 **改完想在本机先试？** 不用发版：把插件换成指向本地仓库的软链，重启 dsh web 就是本地代码。完整步骤（含怎么换回 npm 官方版本）见 [LOCAL-DEV.md](./LOCAL-DEV.md)。

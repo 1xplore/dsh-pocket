@@ -4,6 +4,9 @@
 
 <h1 align="center">DSH Pocket</h1>
 
+> [!IMPORTANT]
+> **これは [shaobeichen/dsh-pocket](https://github.com/shaobeichen/dsh-pocket) の [1xplore/dsh-pocket](https://github.com/1xplore/dsh-pocket) による GPL-2.0 フォークです。** LAN アクセスと Cloudflare の 2 モードを維持しつつ、Cloudflare を使わない **「自己ホスト中継」** モード（自前の HTTPS ドメイン + nginx + この PC から外向きに張る OpenSSH `ssh -R` リバーストンネル）を追加しました。npm の `dsh-pocket` は上流版のままで本機能は含まれません。本リポジトリからインストールしてください。サーバー設定例・移行・セキュリティは [docs/SELF-HOSTED.md](docs/SELF-HOSTED.md)（中国語）を参照してください。元プロジェクトの著作権・デザイン・貢献者・スポンサーは上流に帰属します。
+
 <p align="center"><a href="README.en.md">English</a> | <a href="README.md">中文</a> | <a href="README.ja.md">日本語</a></p>
 
 <p align="center">
@@ -123,6 +126,16 @@ npx @deepseek-ai/dsh web
 4. 「公開アクセスアクセスを有効化」を押す → 公開アクセスアドレスは自分のドメインに固定され、**再起動しても変わりません**
 
 注意：名前付きトンネルモードでは公開アクセスパスワードは**自動ローテーションしません**（アドレスが固定なので再起動後もパスワードはそのまま）。「カスタムパスワード」で積極的に管理してください。Tunnel Token はローカルにのみ保存され（`$DSH_HOME/dsh-pocket/settings.json`、そのユーザーしか読み取れません）、設定ページには再表示されません。
+
+## 🛰️ 自己ホスト中継（本フォークの追加機能）
+
+本フォークからインストール（DSH Desktop では `--profile desktop`）：
+
+```sh
+dsh plugin --profile web add github:1xplore/dsh-pocket -w
+```
+
+設定 → スマホアクセス → パブリックアクセスで **「自己ホスト」** を選び、HTTPS オリジン・SSH ターゲット・サーバーのループバックポート・秘密鍵のパスを入力して保存し、有効化します。サーバー側では HTTPS ドメインを `127.0.0.1:18081` にリバースプロキシし、元の `Host` を保持し、`CF-Connecting-IP` を実クライアントのアドレスで上書きし、WebSocket の Upgrade／バッファリングを正しく通す必要があります。同じポートを使う既存の手動 `ssh -R`／LaunchAgent／systemd トンネルは、本機能を有効化する前に停止してください。設定手順の詳細（中国語・nginx 設定例つき）：[docs/SELF-HOSTED.md](docs/SELF-HOSTED.md)。
 
 ## ⚠️ セキュリティ（必読）
 
