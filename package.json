@@ -1,6 +1,6 @@
 {
   "name": "dsh-pocket",
-  "description": "把 DeepSeek Harness 装进你的口袋：一个包、一个设置页，手机扫码即同步访问电脑上的 DSH（局域网 + 公网，实时同屏）。",
+  "description": "把 DeepSeek Harness 装进你的口袋：手机扫码同屏访问（局域网 + Cloudflare + 本 fork 新增的自建 SSH 反向隧道中转）。",
   "type": "module",
   "main": "lib/index.js",
   "bin": {
@@ -44,6 +44,7 @@
     "node": ">=22"
   },
   "license": "GPL-2.0",
+  "private": true,
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -70,15 +71,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/shaobeichen/dsh-pocket.git"
+    "url": "git+https://github.com/1xplore/dsh-pocket.git"
   },
   "bugs": {
-    "url": "https://github.com/shaobeichen/dsh-pocket/issues"
+    "url": "https://github.com/1xplore/dsh-pocket/issues"
   },
-  "homepage": "https://github.com/shaobeichen/dsh-pocket",
+  "homepage": "https://github.com/1xplore/dsh-pocket",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "version": "2.13.4"
+  "version": "2.14.0-1xplore.1"
 }
