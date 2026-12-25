@@ -1,6 +1,6 @@
 # 自建中转（Self-hosted relay）
 
-> 这是 [1xplore/dsh-pocket](https://github.com/1xplore/dsh-pocket) fork 新增的第三种公网模式，基线为上游 [shaobeichen/dsh-pocket](https://github.com/shaobeichen/dsh-pocket)。上游原有的局域网、Cloudflare 快速隧道和 Cloudflare 命名隧道保持不变。
+> 这是 [1xplore/dsh-pocket-self-hosted](https://github.com/1xplore/dsh-pocket-self-hosted) fork 新增的第三种公网模式，基线为上游 [shaobeichen/dsh-pocket](https://github.com/shaobeichen/dsh-pocket)。上游原有的局域网、Cloudflare 快速隧道和 Cloudflare 命名隧道保持不变。
 
 自建中转不经过 Cloudflare：插件在本机用系统 OpenSSH 客户端主动建立反向端口转发（`ssh -R`），把你自己的 HTTPS 域名接到本机 dsh-pocket 代理。
 

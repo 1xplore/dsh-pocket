@@ -16,7 +16,7 @@ test('自建中转前端：三模式按钮、配置表单、固定入口说明�
   for (const text of ['自建中转', '公网 HTTPS 入口', 'SSH 私钥路径', 'Self-hosted', '自己ホスト']) {
     assert.ok(decodedBundle.includes(text), `client/client.js 缺少文案：${text}（改源码后是否忘记 node client/build.mjs？）`);
   }
-  assert.ok(source.includes("https://github.com/1xplore/dsh-pocket/blob/main/docs/SELF-HOSTED.md"), '文档链接指向本 fork');
+  assert.ok(source.includes("https://github.com/1xplore/dsh-pocket-self-hosted/blob/main/docs/SELF-HOSTED.md"), '文档链接指向本 fork');
   assert.match(source, /DISABLE_UPSTREAM_UPDATE = true/, '禁用会覆盖本 fork 的上游 npm 一键更新检查');
   assert.ok(source.includes('if (isDesktop || DISABLE_UPSTREAM_UPDATE) return;'), '更新检查在请求上游 registry 前退出');
   assert.match(source, /tunnelRunningMode === 'quick' \?[^\n]+wanEphemeralWarn/, '仅随机域名显示“临时链接/勿收藏”警告');

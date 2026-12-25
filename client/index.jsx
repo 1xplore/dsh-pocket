@@ -15,7 +15,7 @@ import { NS as POCKET_NS, zh as POCKET_ZH, en as POCKET_EN, ja as POCKET_JA } fr
 
 const name = 'dsh-pocket';
 const inject = ['slots', 'connection', 'layout', 'locale', 'sessionLogDownload'];
-const SELFHOST_DOC_URL = 'https://github.com/1xplore/dsh-pocket/blob/main/docs/SELF-HOSTED.md';
+const SELFHOST_DOC_URL = 'https://github.com/1xplore/dsh-pocket-self-hosted/blob/main/docs/SELF-HOSTED.md';
 // 本 fork 的版本号/发布节奏与上游 npm 不同。禁用上游 npm 的一键更新检查，避免把自建中转版
 // 覆盖成不含该功能的上游包；更新请按 FORK.md 从本仓库重新安装。
 const DISABLE_UPSTREAM_UPDATE = true;
@@ -819,7 +819,7 @@ function PocketSettingsTab({ rpcCall, t }) {
 
     // 页面最底部：反馈入口
     h('div', { style: { ...styles.block, textAlign: 'center' } },
-      h('a', { href: 'https://github.com/1xplore/dsh-pocket/issues', target: '_blank', rel: 'noreferrer', style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', textDecoration: 'none' } },
+      h('a', { href: 'https://github.com/1xplore/dsh-pocket-self-hosted/issues', target: '_blank', rel: 'noreferrer', style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', textDecoration: 'none' } },
         t('feedback')),
     ),
   );

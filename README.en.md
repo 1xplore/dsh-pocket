@@ -5,7 +5,7 @@
 <h1 align="center">DSH Pocket</h1>
 
 > [!IMPORTANT]
-> **This is the [1xplore/dsh-pocket](https://github.com/1xplore/dsh-pocket) GPL-2.0 fork of [shaobeichen/dsh-pocket](https://github.com/shaobeichen/dsh-pocket).** It keeps LAN access and both Cloudflare tunnel modes, and adds a **Self-hosted relay** mode: your own HTTPS domain + nginx + an outbound OpenSSH `ssh -R` reverse tunnel instead of Cloudflare. The npm package `dsh-pocket` is still the upstream one and does not include this mode; install from this repository. See the [self-hosted guide](docs/SELF-HOSTED.md) (Chinese) for server nginx, TLS, migration and security requirements. Original copyright, design, contributors and sponsors belong to the upstream project.
+> **This is the [1xplore/dsh-pocket-self-hosted](https://github.com/1xplore/dsh-pocket-self-hosted) GPL-2.0 fork of [shaobeichen/dsh-pocket](https://github.com/shaobeichen/dsh-pocket).** It keeps LAN access and both Cloudflare tunnel modes, and adds a **Self-hosted relay** mode: your own HTTPS domain + nginx + an outbound OpenSSH `ssh -R` reverse tunnel instead of Cloudflare. The npm package `dsh-pocket` is still the upstream one and does not include this mode; install from this repository. See the [self-hosted guide](docs/SELF-HOSTED.md) (Chinese) for server nginx, TLS, migration and security requirements. Original copyright, design, contributors and sponsors belong to the upstream project.
 
 <p align="center"><a href="README.en.md">English</a> | <a href="README.md">中文</a> | <a href="README.ja.md">日本語</a></p>
 
@@ -137,12 +137,12 @@ Note: in named-tunnel mode the public PIN is **not auto-rotated** (the address i
 Install from this fork (use `--profile desktop` for DSH Desktop):
 
 ```sh
-dsh plugin --profile web add github:1xplore/dsh-pocket -w
+dsh plugin --profile web add github:1xplore/dsh-pocket-self-hosted -w
 ```
 
 In Settings → Phone access → Public access, choose **Self-hosted**, then set the HTTPS origin, SSH target, server loopback port and private key path, save and enable. Your server must reverse-proxy the HTTPS domain to `127.0.0.1:18081`, preserve the original `Host`, overwrite `CF-Connecting-IP` with the real client address, and pass WebSocket upgrades/buffering correctly. Stop any pre-existing manual `ssh -R` / LaunchAgent / systemd tunnel on that port before enabling the built-in connector. Full configuration (Chinese, with copyable nginx config): [docs/SELF-HOSTED.md](docs/SELF-HOSTED.md).
 
-The fork disables the inherited updater that targets the upstream npm package, so it cannot overwrite the self-hosted feature. Update from this repository with `dsh plugin --profile <web|desktop> add github:1xplore/dsh-pocket -w` and restart DSH.
+The fork disables the inherited updater that targets the upstream npm package, so it cannot overwrite the self-hosted feature. Update from this repository with `dsh plugin --profile <web|desktop> add github:1xplore/dsh-pocket-self-hosted -w` and restart DSH.
 
 ## ⚠️ Security (read first)
 
